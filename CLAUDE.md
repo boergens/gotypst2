@@ -77,6 +77,7 @@ The following Rust traits don't need Go equivalents and are automatically skippe
 - `Debug`, `Display` (use `fmt.Stringer` if needed)
 - `Hash` (Go has built-in map key support)
 - `AsRef`, `AsMut` (Go uses explicit conversion)
+- `Index`, `IndexMut` (Go uses direct slice access instead of operator overloading)
 
 ### Pattern for "Constructor" Methods
 
@@ -105,7 +106,7 @@ Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
 - ✅ lexer.go - Lexer, Scanner, tokenization
 - ✅ path.go - VirtualPath, RootedPath, FileId interning
 - ✅ package.go - PackageSpec, PackageVersion, PackageManifest
-- ✅ parser.go - Recursive descent parser (markup, math, basic code)
+- ✅ parser.go - Recursive descent parser (markup, math, full code expression parsing)
 
 ### Remaining Files
 - ⬚ ast.go - Typed AST nodes
@@ -114,7 +115,7 @@ Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
 
 ### Current API Coverage
 Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
-- API Coverage: ~53.5%
+- API Coverage: ~54%
 - Signature Match: 100%
 
 ## Dependencies

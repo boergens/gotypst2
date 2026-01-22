@@ -612,3 +612,160 @@ func (k SyntaxKind) Name() string {
 		return "unknown"
 	}
 }
+
+// UnOp represents a unary operator.
+type UnOp int
+
+const (
+	// UnOpPos is the plus operator: +
+	UnOpPos UnOp = iota
+	// UnOpNeg is the negation operator: -
+	UnOpNeg
+	// UnOpNot is the boolean `not`.
+	UnOpNot
+)
+
+// UnOpFromKind converts a SyntaxKind to a UnOp.
+func UnOpFromKind(kind SyntaxKind) UnOp {
+	switch kind {
+	case Plus:
+		return UnOpPos
+	case Minus:
+		return UnOpNeg
+	case Not:
+		return UnOpNot
+	default:
+		return UnOpPos
+	}
+}
+
+// Precedence returns the precedence of this operator.
+func (op UnOp) Precedence() uint8 {
+	switch op {
+	case UnOpPos, UnOpNeg:
+		return 7
+	case UnOpNot:
+		return 4
+	default:
+		return 0
+	}
+}
+
+// BinOp represents a binary operator.
+type BinOp int
+
+const (
+	// BinOpAdd is the addition operator: +
+	BinOpAdd BinOp = iota
+	// BinOpSub is the subtraction operator: -
+	BinOpSub
+	// BinOpMul is the multiplication operator: *
+	BinOpMul
+	// BinOpDiv is the division operator: /
+	BinOpDiv
+	// BinOpAnd is the short-circuiting boolean `and`.
+	BinOpAnd
+	// BinOpOr is the short-circuiting boolean `or`.
+	BinOpOr
+	// BinOpEq is the equality operator: ==
+	BinOpEq
+	// BinOpNeq is the inequality operator: !=
+	BinOpNeq
+	// BinOpLt is the less-than operator: <
+	BinOpLt
+	// BinOpLeq is the less-than or equal operator: <=
+	BinOpLeq
+	// BinOpGt is the greater-than operator: >
+	BinOpGt
+	// BinOpGeq is the greater-than or equal operator: >=
+	BinOpGeq
+	// BinOpAssign is the assignment operator: =
+	BinOpAssign
+	// BinOpIn is the containment operator: in
+	BinOpIn
+	// BinOpNotIn is the inverse containment operator: not in
+	BinOpNotIn
+	// BinOpAddAssign is the add-assign operator: +=
+	BinOpAddAssign
+	// BinOpSubAssign is the subtract-assign operator: -=
+	BinOpSubAssign
+	// BinOpMulAssign is the multiply-assign operator: *=
+	BinOpMulAssign
+	// BinOpDivAssign is the divide-assign operator: /=
+	BinOpDivAssign
+)
+
+// BinOpFromKind converts a SyntaxKind to a BinOp.
+func BinOpFromKind(kind SyntaxKind) BinOp {
+	switch kind {
+	case Plus:
+		return BinOpAdd
+	case Minus:
+		return BinOpSub
+	case Star:
+		return BinOpMul
+	case Slash:
+		return BinOpDiv
+	case And:
+		return BinOpAnd
+	case Or:
+		return BinOpOr
+	case EqEq:
+		return BinOpEq
+	case ExclEq:
+		return BinOpNeq
+	case Lt:
+		return BinOpLt
+	case LtEq:
+		return BinOpLeq
+	case Gt:
+		return BinOpGt
+	case GtEq:
+		return BinOpGeq
+	case Eq:
+		return BinOpAssign
+	case In:
+		return BinOpIn
+	case PlusEq:
+		return BinOpAddAssign
+	case HyphEq:
+		return BinOpSubAssign
+	case StarEq:
+		return BinOpMulAssign
+	case SlashEq:
+		return BinOpDivAssign
+	default:
+		return BinOpAdd
+	}
+}
+
+// Precedence returns the precedence of this operator.
+func (op BinOp) Precedence() uint8 {
+	switch op {
+	case BinOpMul, BinOpDiv:
+		return 6
+	case BinOpAdd, BinOpSub:
+		return 5
+	case BinOpEq, BinOpNeq, BinOpLt, BinOpLeq, BinOpGt, BinOpGeq, BinOpIn, BinOpNotIn:
+		return 4
+	case BinOpAnd:
+		return 3
+	case BinOpOr:
+		return 2
+	case BinOpAssign, BinOpAddAssign, BinOpSubAssign, BinOpMulAssign, BinOpDivAssign:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// Assoc returns the associativity of this operator.
+// Uses Assoc type from parser.go.
+func (op BinOp) Assoc() Assoc {
+	switch op {
+	case BinOpAssign, BinOpAddAssign, BinOpSubAssign, BinOpMulAssign, BinOpDivAssign:
+		return AssocRight
+	default:
+		return AssocLeft
+	}
+}

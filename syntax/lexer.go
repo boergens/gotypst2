@@ -43,6 +43,16 @@ func (Lexer) New(text string, mode SyntaxMode) *Lexer {
 	return NewLexer(text, mode)
 }
 
+// Clone creates a copy of the lexer for peeking ahead.
+func (l *Lexer) Clone() *Lexer {
+	return &Lexer{
+		s:       l.s.Clone(),
+		mode:    l.mode,
+		newline: l.newline,
+		error:   l.error,
+	}
+}
+
 // Mode returns the current lexing mode.
 func (l *Lexer) Mode() SyntaxMode {
 	return l.mode

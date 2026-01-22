@@ -409,6 +409,30 @@ var skipTraits = map[string]bool{
 	"AsRef < str >":       true,
 	"std::convert::AsRef": true,
 	"core::convert::AsRef": true,
+	// Index/IndexMut operator overloading (Go uses direct slice access)
+	"Index":               true,
+	"IndexMut":            true,
+	"std::ops::Index":     true,
+	"std::ops::IndexMut":  true,
+	"core::ops::Index":    true,
+	"core::ops::IndexMut": true,
+}
+
+// shouldSkipTrait checks if a trait should be skipped, handling generic parameters.
+// For example, "Index < Marker >" should match "Index" in the skip list.
+func shouldSkipTrait(traitName string) bool {
+	// First check exact match
+	if skipTraits[traitName] {
+		return true
+	}
+	// Strip generic parameters: "Index < Marker >" -> "Index"
+	if idx := strings.Index(traitName, "<"); idx != -1 {
+		baseName := strings.TrimSpace(traitName[:idx])
+		if skipTraits[baseName] {
+			return true
+		}
+	}
+	return false
 }
 
 func flattenItems(items []RustItem) []RustItem {
@@ -416,7 +440,7 @@ func flattenItems(items []RustItem) []RustItem {
 	for _, item := range items {
 		if item.Kind == "impl" {
 			// Skip trait impls that don't need Go equivalents
-			if item.TraitName != nil && skipTraits[*item.TraitName] {
+			if item.TraitName != nil && shouldSkipTrait(*item.TraitName) {
 				continue
 			}
 			for _, m := range item.Methods {

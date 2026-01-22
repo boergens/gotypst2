@@ -163,6 +163,15 @@ func (p *Parser) directlyAt(kind SyntaxKind) bool {
 	return p.tok.kind == kind && !p.hadTrivia()
 }
 
+// peekNextKind returns the kind of the next token without consuming it.
+func (p *Parser) peekNextKind() SyntaxKind {
+	// Clone the lexer to peek ahead
+	savedLexer := p.lexer.Clone()
+	// Lex the next token
+	kind, _ := savedLexer.Next()
+	return kind
+}
+
 // hadTrivia returns whether the current token had any preceding trivia.
 func (p *Parser) hadTrivia() bool {
 	return p.tok.nTrivia > 0
@@ -224,6 +233,26 @@ func (p *Parser) eatIf(kind SyntaxKind) bool {
 		return true
 	}
 	return false
+}
+
+// eatAndGet eats the current token and returns the node.
+func (p *Parser) eatAndGet() *SyntaxNode {
+	node := p.tok.node
+	p.eat()
+	return node
+}
+
+// nodeAt returns the node at the given marker position.
+func (p *Parser) nodeAt(m marker) *SyntaxNode {
+	return p.nodes[m]
+}
+
+// expectedAt produces an "expected X" error at a specific marker position.
+func (p *Parser) expectedAt(m marker, what string) {
+	p.balanced = false
+	errNode := SyntaxNode{}.Error(NewSyntaxError("expected "+what), "")
+	idx := int(m)
+	p.nodes = append(p.nodes[:idx], append([]*SyntaxNode{errNode}, p.nodes[idx:]...)...)
 }
 
 // assert asserts that we are at the given SyntaxKind and eats it.
@@ -818,6 +847,13 @@ func MathExprSet() SyntaxSet {
 
 // Code parsing functions
 
+// code wraps code expressions in a Code node.
+func code(p *Parser, stopSet SyntaxSet) {
+	m := p.marker()
+	codeExprs(p, stopSet)
+	p.wrap(m, Code)
+}
+
 // codeExprs parses a sequence of code expressions.
 func codeExprs(p *Parser, stopSet SyntaxSet) {
 	if !p.checkDepthUntil(stopSet) {
@@ -825,45 +861,840 @@ func codeExprs(p *Parser, stopSet SyntaxSet) {
 	}
 
 	for !p.atSet(stopSet) {
-		codeExpr(p)
+		p.withNlMode(AtNewlineContextualContinue, func(p *Parser) {
+			if !p.atSet(CODEEXPR) {
+				p.unexpected()
+				return
+			}
+			codeExpr(p)
+			if !p.atSet(stopSet) && !p.eatIf(Semicolon) {
+				p.expected("semicolon or line break")
+				if p.at(Label) {
+					p.hint("labels can only be applied in markup mode")
+					p.hint("try wrapping your code in a markup block (`[ ]`)")
+				}
+			}
+		})
 	}
 }
 
 // codeExpr parses a single code expression.
 func codeExpr(p *Parser) {
+	codeExprPrec(p, false, 0)
+}
+
+// codeExprPrec parses a code expression with at least the given precedence.
+func codeExprPrec(p *Parser, atomic bool, minPrec uint8) {
 	if !p.increaseDepth() {
 		return
 	}
 	defer p.decreaseDepth()
 
-	// TODO: Full code expression parsing
-	// For now, just eat tokens
-	p.eat()
+	m := p.marker()
+	if !atomic && p.atSet(UNARYOP) {
+		op := UnOpFromKind(p.current())
+		p.eat()
+		codeExprPrec(p, atomic, op.Precedence())
+		p.wrap(m, Unary)
+	} else {
+		codePrimary(p, atomic)
+	}
+
+	for {
+		if p.directlyAt(LeftParen) || p.directlyAt(LeftBracket) {
+			args(p)
+			p.wrap(m, FuncCall)
+			continue
+		}
+
+		// Check for field or method access: need . followed by Ident
+		atFieldOrMethod := p.directlyAt(Dot) && p.peekNextKind() == Ident
+
+		if atomic && !atFieldOrMethod {
+			break
+		}
+
+		if p.eatIf(Dot) {
+			p.expect(Ident)
+			p.wrap(m, FieldAccess)
+			continue
+		}
+
+		var binop *BinOp
+		if p.atSet(BINARYOP) {
+			op := BinOpFromKind(p.current())
+			binop = &op
+		} else if minPrec <= BinOpNotIn.Precedence() && p.eatIf(Not) {
+			if p.at(In) {
+				op := BinOpNotIn
+				binop = &op
+			} else {
+				p.expected("keyword `in`")
+				break
+			}
+		}
+
+		if binop != nil {
+			prec := binop.Precedence()
+			if prec < minPrec {
+				break
+			}
+
+			if binop.Assoc() == AssocLeft {
+				prec++
+			}
+
+			p.eat()
+			codeExprPrec(p, false, prec)
+			p.wrap(m, Binary)
+			continue
+		}
+
+		break
+	}
+}
+
+// codePrimary parses a primary in a code expression.
+func codePrimary(p *Parser, atomic bool) {
+	m := p.marker()
+	switch p.current() {
+	case Ident:
+		p.eat()
+		if !atomic && p.at(Arrow) {
+			p.wrap(m, Params)
+			p.assert(Arrow)
+			codeExpr(p)
+			p.wrap(m, Closure)
+		}
+	case Underscore:
+		if atomic {
+			p.expected("expression")
+			return
+		}
+		p.eat()
+		if p.at(Arrow) {
+			p.wrap(m, Params)
+			p.eat()
+			codeExpr(p)
+			p.wrap(m, Closure)
+		} else if p.eatIf(Eq) {
+			codeExpr(p)
+			p.wrap(m, DestructAssignment)
+		} else {
+			p.nodeAt(m).Expected("expression")
+		}
+	case LeftBrace:
+		codeBlock(p)
+	case LeftBracket:
+		contentBlock(p)
+	case LeftParen:
+		exprWithParen(p, atomic)
+	case Dollar:
+		equation(p)
+	case Let:
+		letBinding(p)
+	case Set:
+		setRule(p)
+	case Show:
+		showRule(p)
+	case Context:
+		contextual(p, atomic)
+	case If:
+		conditional(p)
+	case While:
+		whileLoop(p)
+	case For:
+		forLoop(p)
+	case Import:
+		moduleImport(p)
+	case Include:
+		moduleInclude(p)
+	case Break:
+		breakStmt(p)
+	case Continue:
+		continueStmt(p)
+	case Return:
+		returnStmt(p)
+	case Raw:
+		p.eat() // Raw is handled entirely in the Lexer.
+	case None, Auto, Int, Float, Bool, Numeric, Str, Label:
+		p.eat()
+	default:
+		p.expected("expression")
+	}
 }
 
 // embeddedCodeExpr parses embedded code in markup/math: #expr
 func embeddedCodeExpr(p *Parser) {
-	m := p.marker()
-	p.assert(Hash)
-	p.enterModes(ModeCode, AtNewlineContextualContinue, func(p *Parser) {
-		// TODO: Parse code expression
-		if !p.end() {
-			codeExpr(p)
+	p.enterModes(ModeCode, AtNewlineStop, func(p *Parser) {
+		p.assert(Hash)
+		if p.hadTrivia() || p.end() {
+			p.expected("expression")
+			return
+		}
+
+		stmt := p.atSet(STMT)
+		at := p.atSet(ATOMICCODEEXPR)
+		codeExprPrec(p, true, 0)
+
+		// Consume error for things like `#12p` or `#"abc\"`.
+		if !at {
+			p.unexpected()
+		}
+
+		semi := (stmt || p.directlyAt(Semicolon)) && p.eatIf(Semicolon)
+
+		if stmt && !semi && !p.end() && !p.at(RightBracket) {
+			p.expected("semicolon or line break")
 		}
 	})
-	// Don't wrap if nothing was parsed
-	if int(p.beforeTrivia()) > int(m)+1 {
-		p.wrap(m, Code)
+}
+
+// block parses a content or code block.
+func block(p *Parser) {
+	switch p.current() {
+	case LeftBracket:
+		contentBlock(p)
+	case LeftBrace:
+		codeBlock(p)
+	default:
+		p.expected("block")
 	}
 }
 
-// contentBlock parses a content block: [...]
+// codeBlock parses a code block: { let x = 1; x + 2 }
+func codeBlock(p *Parser) {
+	m := p.marker()
+	p.enterModes(ModeCode, AtNewlineContinue, func(p *Parser) {
+		p.assert(LeftBrace)
+		code(p, SyntaxSetOf(RightBrace, RightBracket, RightParen, End))
+		p.expectClosingDelimiter(m, RightBrace)
+	})
+	p.wrap(m, CodeBlock)
+}
+
+// contentBlock parses a content block: [*Hi* there!]
 func contentBlock(p *Parser) {
 	m := p.marker()
-	p.assert(LeftBracket)
 	p.enterModes(ModeMarkup, AtNewlineContinue, func(p *Parser) {
-		markupExprs(p, true, SyntaxSetOf(RightBracket, End))
+		p.assert(LeftBracket)
+		markup(p, true, true, SyntaxSetOf(RightBracket, End))
+		p.expectClosingDelimiter(m, RightBracket)
 	})
-	p.expectClosingDelimiter(m, RightBracket)
 	p.wrap(m, ContentBlock)
+}
+
+// letBinding parses a let binding: let x = 1
+func letBinding(p *Parser) {
+	m := p.marker()
+	p.assert(Let)
+
+	m2 := p.marker()
+	closure := false
+	other := false
+
+	if p.eatIf(Ident) {
+		if p.directlyAt(LeftParen) {
+			params(p)
+			closure = true
+		}
+	} else {
+		pattern(p, false, make(map[string]bool), "")
+		other = true
+	}
+
+	if closure || other {
+		if p.expect(Eq) {
+			codeExpr(p)
+		}
+	} else {
+		if p.eatIf(Eq) {
+			codeExpr(p)
+		}
+	}
+
+	if closure {
+		p.wrap(m2, Closure)
+	}
+
+	p.wrap(m, LetBinding)
+}
+
+// setRule parses a set rule: set text(...)
+func setRule(p *Parser) {
+	m := p.marker()
+	p.assert(Set)
+
+	m2 := p.marker()
+	p.expect(Ident)
+	for p.eatIf(Dot) {
+		p.expect(Ident)
+		p.wrap(m2, FieldAccess)
+	}
+
+	args(p)
+	if p.eatIf(If) {
+		codeExpr(p)
+	}
+	p.wrap(m, SetRule)
+}
+
+// showRule parses a show rule: show heading: it => emph(it.body)
+func showRule(p *Parser) {
+	m := p.marker()
+	p.assert(Show)
+	m2 := p.beforeTrivia()
+
+	if !p.at(Colon) {
+		codeExpr(p)
+	}
+
+	if p.eatIf(Colon) {
+		codeExpr(p)
+	} else {
+		p.expectedAt(m2, "colon")
+	}
+
+	p.wrap(m, ShowRule)
+}
+
+// contextual parses a contextual expression: context text.lang
+func contextual(p *Parser, atomic bool) {
+	m := p.marker()
+	p.assert(Context)
+	codeExprPrec(p, atomic, 0)
+	p.wrap(m, Contextual)
+}
+
+// conditional parses an if-else conditional: if x { y } else { z }
+func conditional(p *Parser) {
+	m := p.marker()
+	p.assert(If)
+	codeExpr(p)
+	block(p)
+	if p.eatIf(Else) {
+		if p.at(If) {
+			conditional(p)
+		} else {
+			block(p)
+		}
+	}
+	p.wrap(m, Conditional)
+}
+
+// whileLoop parses a while loop: while x { y }
+func whileLoop(p *Parser) {
+	m := p.marker()
+	p.assert(While)
+	codeExpr(p)
+	block(p)
+	p.wrap(m, WhileLoop)
+}
+
+// forLoop parses a for loop: for x in y { z }
+func forLoop(p *Parser) {
+	m := p.marker()
+	p.assert(For)
+
+	seen := make(map[string]bool)
+	pattern(p, false, seen, "")
+
+	if p.at(Comma) {
+		node := p.eatAndGet()
+		node.Unexpected()
+		node.Hint("destructuring patterns must be wrapped in parentheses")
+		if p.atSet(PATTERN) {
+			pattern(p, false, seen, "")
+		}
+	}
+
+	p.expect(In)
+	codeExpr(p)
+	block(p)
+	p.wrap(m, ForLoop)
+}
+
+// moduleImport parses a module import: import "utils.typ": a, b, c
+func moduleImport(p *Parser) {
+	m := p.marker()
+	p.assert(Import)
+	codeExpr(p)
+	if p.eatIf(As) {
+		// Allow renaming a full module import.
+		p.expect(Ident)
+	}
+
+	if p.eatIf(Colon) {
+		if p.at(LeftParen) {
+			p.withNlMode(AtNewlineContinue, func(p *Parser) {
+				m2 := p.marker()
+				p.assert(LeftParen)
+				importItems(p)
+				p.expectClosingDelimiter(m2, RightParen)
+			})
+		} else if !p.eatIf(Star) {
+			importItems(p)
+		}
+	}
+
+	p.wrap(m, ModuleImport)
+}
+
+// importItems parses items to import from a module: a, b, c
+func importItems(p *Parser) {
+	m := p.marker()
+	for !p.current().IsTerminator() {
+		itemMarker := p.marker()
+		if !p.eatIf(Ident) {
+			p.unexpected()
+		}
+
+		// Nested import path: a.b.c
+		for p.eatIf(Dot) {
+			p.expect(Ident)
+		}
+
+		p.wrap(itemMarker, ImportItemPath)
+
+		// Rename imported item.
+		if p.eatIf(As) {
+			p.expect(Ident)
+			p.wrap(itemMarker, RenamedImportItem)
+		}
+
+		if !p.current().IsTerminator() {
+			p.expect(Comma)
+		}
+	}
+
+	p.wrap(m, ImportItems)
+}
+
+// moduleInclude parses a module include: include "chapter1.typ"
+func moduleInclude(p *Parser) {
+	m := p.marker()
+	p.assert(Include)
+	codeExpr(p)
+	p.wrap(m, ModuleInclude)
+}
+
+// breakStmt parses a break from a loop: break
+func breakStmt(p *Parser) {
+	m := p.marker()
+	p.assert(Break)
+	p.wrap(m, LoopBreak)
+}
+
+// continueStmt parses a continue in a loop: continue
+func continueStmt(p *Parser) {
+	m := p.marker()
+	p.assert(Continue)
+	p.wrap(m, LoopContinue)
+}
+
+// returnStmt parses a return from a function: return, return x + 1
+func returnStmt(p *Parser) {
+	m := p.marker()
+	p.assert(Return)
+	if p.atSet(CODEEXPR) {
+		codeExpr(p)
+	}
+	p.wrap(m, FuncReturn)
+}
+
+// exprWithParen parses an expression that starts with a parenthesis.
+func exprWithParen(p *Parser, atomic bool) {
+	if atomic {
+		// Atomic expressions aren't modified by operators that follow them,
+		// so our first guess of array/dict will be correct.
+		parenthesizedOrArrayOrDict(p)
+		return
+	}
+
+	// For non-atomic, we may need to backtrack if it turns out to be a closure
+	// or destructuring assignment. For simplicity, we parse as array/dict first
+	// and then check what follows.
+	// TODO: Implement memoization for backtracking like Rust does
+	m := p.marker()
+	kind := parenthesizedOrArrayOrDict(p)
+
+	if p.at(Arrow) {
+		// Need to reparse as params - for now, convert to closure
+		// This is a simplified version; full implementation needs backtracking
+		p.wrap(m, Params)
+		p.assert(Arrow)
+		codeExpr(p)
+		p.wrap(m, Closure)
+	} else if p.at(Eq) && kind != Parenthesized {
+		// Need to reparse as destructuring
+		p.assert(Eq)
+		codeExpr(p)
+		p.wrap(m, DestructAssignment)
+	}
+}
+
+// groupState tracks state during array/dictionary parsing.
+type groupState struct {
+	count          int
+	maybeJustParen bool
+	kind           *SyntaxKind
+	seen           map[string]bool
+}
+
+// parenthesizedOrArrayOrDict parses a parenthesized expression, array, or dictionary.
+func parenthesizedOrArrayOrDict(p *Parser) SyntaxKind {
+	state := groupState{
+		count:          0,
+		maybeJustParen: true,
+		kind:           nil,
+		seen:           make(map[string]bool),
+	}
+
+	m := p.marker()
+	p.withNlMode(AtNewlineContinue, func(p *Parser) {
+		p.assert(LeftParen)
+		if p.eatIf(Colon) {
+			kind := Dict
+			state.kind = &kind
+		}
+
+		for !p.current().IsTerminator() {
+			if !p.atSet(ARRAYORDICTITEM) {
+				p.unexpected()
+				continue
+			}
+
+			arrayOrDictItem(p, &state)
+			state.count++
+
+			if !p.current().IsTerminator() && p.expect(Comma) {
+				state.maybeJustParen = false
+			}
+		}
+
+		p.expectClosingDelimiter(m, RightParen)
+	})
+
+	var kind SyntaxKind
+	if state.maybeJustParen && state.count == 1 {
+		kind = Parenthesized
+	} else if state.kind != nil {
+		kind = *state.kind
+	} else {
+		kind = Array
+	}
+
+	p.wrap(m, kind)
+	return kind
+}
+
+// arrayOrDictItem parses a single item in an array or dictionary.
+func arrayOrDictItem(p *Parser, state *groupState) {
+	m := p.marker()
+
+	if p.eatIf(Dots) {
+		// Parse a spread item: ..item
+		codeExpr(p)
+		p.wrap(m, Spread)
+		state.maybeJustParen = false
+		return
+	}
+
+	codeExpr(p)
+
+	if p.eatIf(Colon) {
+		// Parse a named/keyed pair: name: item or "key": item
+		codeExpr(p)
+
+		node := p.nodeAt(m)
+		var pairKind SyntaxKind
+		if node.Kind() == Ident {
+			pairKind = Named
+		} else {
+			pairKind = Keyed
+		}
+
+		p.wrap(m, pairKind)
+		state.maybeJustParen = false
+
+		if state.kind != nil && *state.kind == Array {
+			p.nodeAt(m).Expected("expression")
+		} else {
+			kind := Dict
+			state.kind = &kind
+		}
+	} else {
+		// Positional item
+		if state.kind != nil && *state.kind == Dict {
+			p.nodeAt(m).Expected("named or keyed pair")
+		} else {
+			kind := Array
+			state.kind = &kind
+		}
+	}
+}
+
+// args parses a function call's argument list: (12pt, y)
+func args(p *Parser) {
+	if !p.directlyAt(LeftParen) && !p.directlyAt(LeftBracket) {
+		p.expected("argument list")
+		if p.at(LeftParen) || p.at(LeftBracket) {
+			p.hint("there may not be any spaces before the argument list")
+		}
+	}
+
+	m := p.marker()
+	if p.at(LeftParen) {
+		m2 := p.marker()
+		p.withNlMode(AtNewlineContinue, func(p *Parser) {
+			p.assert(LeftParen)
+
+			seen := make(map[string]bool)
+			for !p.current().IsTerminator() {
+				if !p.atSet(ARG) {
+					p.unexpected()
+					continue
+				}
+
+				arg(p, seen)
+
+				if !p.current().IsTerminator() {
+					p.expect(Comma)
+				}
+			}
+
+			p.expectClosingDelimiter(m2, RightParen)
+		})
+	}
+
+	for p.directlyAt(LeftBracket) {
+		contentBlock(p)
+	}
+
+	p.wrap(m, Args)
+}
+
+// arg parses a single argument in an argument list.
+func arg(p *Parser, seen map[string]bool) {
+	m := p.marker()
+
+	// Parse a spread argument: ..args
+	if p.eatIf(Dots) {
+		codeExpr(p)
+		p.wrap(m, Spread)
+		return
+	}
+
+	// Parse a normal positional argument or an argument name.
+	wasAtExpr := p.atSet(CODEEXPR)
+	text := p.currentText()
+	codeExpr(p)
+
+	// Parse a named argument: thickness: 12pt
+	if p.eatIf(Colon) {
+		// Recover from bad argument name.
+		if wasAtExpr {
+			if p.nodeAt(m).Kind() != Ident {
+				p.nodeAt(m).Expected("identifier")
+			} else if seen[text] {
+				p.nodeAt(m).ConvertToError("duplicate argument: " + text)
+			} else {
+				seen[text] = true
+			}
+		}
+
+		codeExpr(p)
+		p.wrap(m, Named)
+	}
+}
+
+// params parses a closure's parameters: (x, y)
+func params(p *Parser) {
+	m := p.marker()
+	p.withNlMode(AtNewlineContinue, func(p *Parser) {
+		p.assert(LeftParen)
+
+		seen := make(map[string]bool)
+		sink := false
+
+		for !p.current().IsTerminator() {
+			if !p.atSet(PARAM) {
+				p.unexpected()
+				continue
+			}
+
+			param(p, seen, &sink)
+
+			if !p.current().IsTerminator() {
+				p.expect(Comma)
+			}
+		}
+
+		p.expectClosingDelimiter(m, RightParen)
+	})
+	p.wrap(m, Params)
+}
+
+// param parses a single parameter in a parameter list.
+func param(p *Parser, seen map[string]bool, sink *bool) {
+	m := p.marker()
+
+	// Parse argument sink: ..sink
+	if p.eatIf(Dots) {
+		if p.atSet(PATTERNLEAF) {
+			patternLeaf(p, false, seen, "parameter")
+		}
+		p.wrap(m, Spread)
+		if *sink {
+			p.nodeAt(m).ConvertToError("only one argument sink is allowed")
+		}
+		*sink = true
+		return
+	}
+
+	// Parse a normal positional parameter or a parameter name.
+	wasAtPat := p.atSet(PATTERN)
+	pattern(p, false, seen, "parameter")
+
+	// Parse a named parameter: thickness: 12pt
+	if p.eatIf(Colon) {
+		// Recover from bad parameter name.
+		if wasAtPat && p.nodeAt(m).Kind() != Ident {
+			p.nodeAt(m).Expected("identifier")
+		}
+
+		codeExpr(p)
+		p.wrap(m, Named)
+	}
+}
+
+// pattern parses a binding or reassignment pattern.
+func pattern(p *Parser, reassignment bool, seen map[string]bool, dupe string) {
+	if !p.increaseDepth() {
+		return
+	}
+	defer p.decreaseDepth()
+
+	switch p.current() {
+	case Underscore:
+		p.eat()
+	case LeftParen:
+		destructuringOrParenthesized(p, reassignment, seen)
+	default:
+		patternLeaf(p, reassignment, seen, dupe)
+	}
+}
+
+// destructuringOrParenthesized parses a destructuring pattern or just a parenthesized pattern.
+func destructuringOrParenthesized(p *Parser, reassignment bool, seen map[string]bool) {
+	sink := false
+	count := 0
+	maybeJustParens := true
+
+	m := p.marker()
+	p.withNlMode(AtNewlineContinue, func(p *Parser) {
+		p.assert(LeftParen)
+
+		for !p.current().IsTerminator() {
+			if !p.atSet(DESTRUCTURINGITEM) {
+				p.unexpected()
+				continue
+			}
+
+			destructuringItem(p, reassignment, seen, &maybeJustParens, &sink)
+			count++
+
+			if !p.current().IsTerminator() && p.expect(Comma) {
+				maybeJustParens = false
+			}
+		}
+
+		p.expectClosingDelimiter(m, RightParen)
+	})
+
+	if maybeJustParens && count == 1 && !sink {
+		p.wrap(m, Parenthesized)
+	} else {
+		p.wrap(m, Destructuring)
+	}
+}
+
+// destructuringItem parses an item in a destructuring pattern.
+func destructuringItem(p *Parser, reassignment bool, seen map[string]bool, maybeJustParens *bool, sink *bool) {
+	m := p.marker()
+
+	// Parse destructuring sink: ..rest
+	if p.eatIf(Dots) {
+		if p.atSet(PATTERNLEAF) {
+			patternLeaf(p, reassignment, seen, "")
+		}
+		p.wrap(m, Spread)
+		if *sink {
+			p.nodeAt(m).ConvertToError("only one destructuring sink is allowed")
+		}
+		*sink = true
+		return
+	}
+
+	// Parse a normal positional pattern or a destructuring key.
+	wasAtPat := p.atSet(PATTERN)
+
+	// Check if this is a named destructuring item (ident followed by colon)
+	if p.eatIf(Ident) && p.at(Colon) {
+		// This is a named item
+	} else {
+		// Not a named item, need to parse full pattern
+		// We already ate the ident, so we need to check if it was an ident
+		// If we ate something, it's now in the nodes - just continue
+		if !wasAtPat || p.nodeAt(m) == nil {
+			pattern(p, reassignment, seen, "")
+		}
+	}
+
+	// Parse named destructuring item.
+	if p.eatIf(Colon) {
+		// Recover from bad named destructuring.
+		if wasAtPat && p.nodeAt(m).Kind() != Ident {
+			p.nodeAt(m).Expected("identifier")
+		}
+
+		pattern(p, reassignment, seen, "")
+		p.wrap(m, Named)
+		*maybeJustParens = false
+	}
+}
+
+// patternLeaf parses a leaf in a pattern - either an identifier or an expression.
+func patternLeaf(p *Parser, reassignment bool, seen map[string]bool, dupe string) {
+	if p.current().IsKeyword() {
+		p.eatAndGet().Expected("pattern")
+		return
+	} else if !p.atSet(PATTERNLEAF) {
+		p.expected("pattern")
+		return
+	}
+
+	m := p.marker()
+	text := p.currentText()
+
+	// We parse an atomic expression even though we only want an identifier for
+	// better error recovery.
+	codeExprPrec(p, true, 0)
+
+	if !reassignment {
+		node := p.nodeAt(m)
+		if node.Kind() == Ident {
+			if seen[text] {
+				if dupe != "" {
+					node.ConvertToError("duplicate " + dupe + ": " + text)
+				} else {
+					node.ConvertToError("duplicate binding: " + text)
+				}
+			} else {
+				seen[text] = true
+			}
+		} else {
+			node.Expected("pattern")
+		}
+	}
 }
