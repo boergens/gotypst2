@@ -11,7 +11,12 @@ Go port of the Typst compiler, starting with the syntax crate.
 │   ├── set.go        # SyntaxSet bitset for syntax kinds
 │   ├── span.go       # Span and Spanned types for source locations
 │   ├── lines.go      # Text buffer with line/column conversion
-│   └── source.go     # Source file management
+│   ├── source.go     # Source file management
+│   ├── node.go       # SyntaxNode, LinkedNode, SyntaxError types
+│   ├── lexer.go      # Lexer and Scanner for tokenization
+│   ├── path.go       # VirtualPath, RootedPath, FileId interning
+│   ├── package.go    # PackageSpec, PackageVersion, manifest types
+│   └── parser.go     # Recursive descent parser
 ├── tools/
 │   ├── portcheck/    # Go tool to validate port compliance
 │   └── rustapi/      # Rust tool to extract API surface as JSON
@@ -53,6 +58,8 @@ The rustapi tool parses Rust source files using `syn` and outputs JSON describin
 | `Type::new()` | `(Type) New()` or `NewType()` |
 | `type.method()` | `type.Method()` |
 
+**Acronym handling:** Go convention uses all-caps for acronyms (e.g., `is_id_start` → `IsIDStart`, not `IsIdStart`). The portcheck tool handles this automatically for common acronyms like ID, URL, HTTP, JSON, etc.
+
 ### Struct Fields
 
 Export struct fields that correspond to Rust public fields so portcheck can validate them:
@@ -87,6 +94,28 @@ func (Span) FromRange(id FileId, start, end int) Span {
 ## Current Progress
 
 Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
+
+### Ported Files (typst-syntax)
+- ✅ kind.go - SyntaxKind enum
+- ✅ set.go - SyntaxSet bitset
+- ✅ span.go - Span and Spanned types
+- ✅ lines.go - Text buffer
+- ✅ source.go - Source file management
+- ✅ node.go - SyntaxNode, LinkedNode, SyntaxError
+- ✅ lexer.go - Lexer, Scanner, tokenization
+- ✅ path.go - VirtualPath, RootedPath, FileId interning
+- ✅ package.go - PackageSpec, PackageVersion, PackageManifest
+- ✅ parser.go - Recursive descent parser (markup, math, basic code)
+
+### Remaining Files
+- ⬚ ast.go - Typed AST nodes
+- ⬚ highlight.go - Syntax highlighting
+- ⬚ reparser.go - Incremental reparsing
+
+### Current API Coverage
+Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
+- API Coverage: ~53.5%
+- Signature Match: 100%
 
 ## Dependencies
 

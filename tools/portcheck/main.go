@@ -589,14 +589,18 @@ func compareItems(comp *FileComparison, verbose bool) {
 	goMethods := make(map[string][]GoItem) // receiver.method -> items
 
 	for _, item := range comp.GoItems {
+		// Index by exact name
 		goIndex[item.Name] = item
+		// Index by lowercase for case-insensitive matching
 		goIndex[strings.ToLower(item.Name)] = item
-		goIndex[snakeToPascal(strings.ToLower(item.Name))] = item
 
 		if item.Kind == "method" && item.Receiver != "" {
 			recv := strings.TrimPrefix(item.Receiver, "*")
 			key := recv + "." + item.Name
 			goMethods[key] = append(goMethods[key], item)
+			// Also index by lowercase
+			keyLower := strings.ToLower(recv) + "." + strings.ToLower(item.Name)
+			goMethods[keyLower] = append(goMethods[keyLower], item)
 		}
 	}
 
@@ -606,7 +610,8 @@ func compareItems(comp *FileComparison, verbose bool) {
 	// Check each Rust item
 	rustItems := flattenItems(comp.RustItems)
 	for _, rustItem := range rustItems {
-		goName := rustToGoName(rustItem.Name)
+		// Get all possible Go names for this Rust item
+		goNames := alternateGoNames(rustItem.Name)
 
 		var goItem GoItem
 		found := false
@@ -614,20 +619,41 @@ func compareItems(comp *FileComparison, verbose bool) {
 		// For methods, look up by receiver.method
 		if rustItem.SelfType != nil {
 			selfType := normalizeRustType(*rustItem.SelfType)
-			key := selfType + "." + goName
-			if methods, ok := goMethods[key]; ok {
-				goItem = methods[0]
-				found = true
-				matchedGo[goItem.Name] = true
+			for _, goName := range goNames {
+				key := selfType + "." + goName
+				if methods, ok := goMethods[key]; ok {
+					goItem = methods[0]
+					found = true
+					matchedGo[goItem.Name] = true
+					break
+				}
+				// Try lowercase key as fallback
+				keyLower := strings.ToLower(selfType) + "." + strings.ToLower(goName)
+				if methods, ok := goMethods[keyLower]; ok {
+					goItem = methods[0]
+					found = true
+					matchedGo[goItem.Name] = true
+					break
+				}
 			}
 		}
 
-		// Try direct name lookup
+		// Try direct name lookup with all alternate names
 		if !found {
-			if item, ok := goIndex[goName]; ok {
-				goItem = item
-				found = true
-				matchedGo[goItem.Name] = true
+			for _, goName := range goNames {
+				if item, ok := goIndex[goName]; ok {
+					goItem = item
+					found = true
+					matchedGo[goItem.Name] = true
+					break
+				}
+				// Try lowercase as fallback
+				if item, ok := goIndex[strings.ToLower(goName)]; ok {
+					goItem = item
+					found = true
+					matchedGo[goItem.Name] = true
+					break
+				}
 			}
 		}
 
@@ -654,18 +680,72 @@ func compareItems(comp *FileComparison, verbose bool) {
 }
 
 func rustToGoName(name string) string {
-	// snake_case -> PascalCase
+	// snake_case -> PascalCase with Go acronym conventions
 	return snakeToPascal(name)
+}
+
+// Common acronyms that should be all-caps in Go per Go naming conventions
+var goAcronyms = map[string]string{
+	"id":    "ID",
+	"url":   "URL",
+	"uri":   "URI",
+	"api":   "API",
+	"html":  "HTML",
+	"http":  "HTTP",
+	"https": "HTTPS",
+	"json":  "JSON",
+	"xml":   "XML",
+	"sql":   "SQL",
+	"ssh":   "SSH",
+	"tcp":   "TCP",
+	"udp":   "UDP",
+	"ip":    "IP",
+	"rpc":   "RPC",
+	"uid":   "UID",
+	"uuid":  "UUID",
+	"ascii": "ASCII",
+	"utf":   "UTF",
+	"cpu":   "CPU",
+	"gpu":   "GPU",
+	"io":    "IO",
+	"ok":    "OK",
+	"eof":   "EOF",
+	"err":   "Err", // Special case: Go uses "Err" not "ERR"
 }
 
 func snakeToPascal(s string) string {
 	parts := strings.Split(s, "_")
 	for i, p := range parts {
 		if len(p) > 0 {
-			parts[i] = strings.ToUpper(p[:1]) + p[1:]
+			lower := strings.ToLower(p)
+			if acronym, ok := goAcronyms[lower]; ok {
+				parts[i] = acronym
+			} else {
+				parts[i] = strings.ToUpper(p[:1]) + p[1:]
+			}
 		}
 	}
 	return strings.Join(parts, "")
+}
+
+// Generate alternate Go names to try for matching
+func alternateGoNames(rustName string) []string {
+	primary := snakeToPascal(rustName)
+	names := []string{primary}
+
+	// Also try without acronym expansion (in case Go code didn't follow convention)
+	parts := strings.Split(rustName, "_")
+	simple := ""
+	for _, p := range parts {
+		if len(p) > 0 {
+			simple += strings.ToUpper(p[:1]) + p[1:]
+		}
+	}
+	if simple != primary {
+		names = append(names, simple)
+	}
+
+	return names
 }
 
 var genericRe = regexp.MustCompile(`<[^>]*>`)
@@ -732,7 +812,8 @@ func checkSignature(rust RustItem, goItem GoItem) *SignatureDiff {
 	case "fn":
 		kindOk = goItem.Kind == "func" || goItem.Kind == "method"
 	case "struct":
-		kindOk = goItem.Kind == "struct"
+		// Go "type X underlying" is equivalent to Rust tuple struct "struct X(underlying)"
+		kindOk = goItem.Kind == "struct" || goItem.Kind == "type"
 	case "enum":
 		// Enums map to interface + variants, or sum type pattern
 		kindOk = goItem.Kind == "interface" || goItem.Kind == "struct" || goItem.Kind == "type"

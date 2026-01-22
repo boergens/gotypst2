@@ -10,18 +10,6 @@ type Source struct {
 	LineData *Lines
 }
 
-// SyntaxNode is a placeholder for the untyped syntax tree node.
-// This will be fully implemented when node.go is ported.
-type SyntaxNode struct {
-	// Placeholder fields
-}
-
-// LinkedNode is a placeholder for a linked syntax node with parent references.
-// This will be fully implemented when node.go is ported.
-type LinkedNode struct {
-	// Placeholder fields
-}
-
 // New creates a new source file.
 func (Source) New(id FileId, text string) *Source {
 	lines := Lines{}.New(text)
@@ -99,8 +87,10 @@ func (s *Source) Edit(replaceStart, replaceEnd int, with string) (start, end int
 //
 // Returns nil if the span does not point into this source file.
 func (s *Source) Find(span Span) *LinkedNode {
-	// TODO: Implement when LinkedNode is fully ported
-	return nil
+	if span.Id() != s.ID {
+		return nil
+	}
+	return NewLinkedNode(s.RootNode).Find(span)
 }
 
 // Range gets the byte range for the given span in this file.
@@ -111,6 +101,5 @@ func (s *Source) Range(span Span) (start, end int) {
 	if node == nil {
 		return -1, -1
 	}
-	// TODO: Return node.Range() when implemented
-	return -1, -1
+	return node.Range()
 }

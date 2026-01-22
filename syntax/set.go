@@ -11,6 +11,15 @@ func New() SyntaxSet {
 	return SyntaxSet{}
 }
 
+// SyntaxSetOf creates a new set containing the given syntax kinds.
+func SyntaxSetOf(kinds ...SyntaxKind) SyntaxSet {
+	s := SyntaxSet{}
+	for _, k := range kinds {
+		s = s.Add(k)
+	}
+	return s
+}
+
 // Add inserts a syntax kind into the set.
 // You can only add kinds with discriminator < 128.
 func (s SyntaxSet) Add(kind SyntaxKind) SyntaxSet {

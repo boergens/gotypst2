@@ -1,25 +1,5 @@
 package syntax
 
-// FileId is a 16-bit interned file identifier.
-// Zero is invalid (used for detached spans).
-type FileId uint16
-
-// FromRaw creates a FileId from a raw uint16 value.
-// The value must be non-zero.
-func (FileId) FromRaw(v uint16) FileId {
-	return FileId(v)
-}
-
-// IntoRaw returns the raw uint16 value.
-func (id FileId) IntoRaw() uint16 {
-	return uint16(id)
-}
-
-// IsValid returns whether this is a valid (non-zero) file ID.
-func (id FileId) IsValid() bool {
-	return id != 0
-}
-
 // Span defines a range in a file.
 //
 // This is used throughout the compiler to track which source section an
@@ -162,7 +142,7 @@ func SpannedDetached[T any](v T) Spanned[T] {
 }
 
 // AsRef converts from Spanned[T] to Spanned[*T].
-func (s Spanned[T]) AsRef() Spanned[*T] {
+func AsRef[T any](s Spanned[T]) Spanned[*T] {
 	return Spanned[*T]{V: &s.V, Span: s.Span}
 }
 
