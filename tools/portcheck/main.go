@@ -24,6 +24,7 @@ import (
 // CrateMapping defines how Rust crates map to Go packages.
 var CrateMapping = map[string]string{
 	"typst-syntax":  "syntax",
+	"typst-utils":   "utils",
 	"typst-eval":    "eval",
 	"typst-realize": "realize",
 	"typst-layout":  "layout",
@@ -189,14 +190,14 @@ func main() {
 				RustItems:  rustFile.Items,
 			}
 			report.Summary.TotalRustFiles++
-			report.Summary.TotalRustItems += countItems(rustFile.Items)
+			report.Summary.TotalRustItems += countItems(rustFile.Items, rustFile.Path)
 
 			// Find corresponding Go file
 			goFullPath := filepath.Join(*goDir, goPath)
 			if _, err := os.Stat(goFullPath); err == nil {
 				comp.GoExists = true
 				comp.ActualGo = goPath
-				comp.GoItems = parseGoFile(goFullPath, *verbose)
+				comp.GoItems = parseGoFileWithSplits(goFullPath, *verbose)
 				report.Summary.TotalGoFiles++
 				report.Summary.TotalGoItems += len(comp.GoItems)
 				report.Summary.MappedFiles++
@@ -215,7 +216,7 @@ func main() {
 					if _, err := os.Stat(altFull); err == nil {
 						comp.GoExists = true
 						comp.ActualGo = alt
-						comp.GoItems = parseGoFile(altFull, *verbose)
+						comp.GoItems = parseGoFileWithSplits(altFull, *verbose)
 						report.Summary.TotalGoFiles++
 						report.Summary.TotalGoItems += len(comp.GoItems)
 						report.Summary.MappedFiles++
@@ -230,13 +231,16 @@ func main() {
 				if !found {
 					comp.GoExists = false
 					report.Summary.MissingGoFiles++
-					// All items are missing
+					// All items are missing (except skipped ones)
+					rustFileName := filepath.Base(rustFile.Path)
 					for _, item := range flattenItems(rustFile.Items) {
-						comp.Missing = append(comp.Missing, MissingItem{
-							Name:      item.Name,
-							Kind:      item.Kind,
-							Signature: formatRustSignature(item),
-						})
+						if !shouldSkipItem(rustFileName, item.Name) {
+							comp.Missing = append(comp.Missing, MissingItem{
+								Name:      item.Name,
+								Kind:      item.Kind,
+								Signature: formatRustSignature(item),
+							})
+						}
 					}
 					report.Summary.MissingItems += len(comp.Missing)
 				}
@@ -370,17 +374,24 @@ func alternateGoPaths(goPath string) []string {
 	return alts
 }
 
-func countItems(items []RustItem) int {
+func countItems(items []RustItem, rustFile string) int {
+	rustFileName := filepath.Base(rustFile)
 	count := 0
 	for _, item := range items {
 		if item.Kind == "impl" {
 			// Skip trait impls that don't need Go equivalents
-			if item.TraitName != nil && skipTraits[*item.TraitName] {
+			if item.TraitName != nil && shouldSkipTrait(*item.TraitName) {
 				continue
 			}
-			count += len(item.Methods)
+			for _, m := range item.Methods {
+				if !shouldSkipItem(rustFileName, m.Name) {
+					count++
+				}
+			}
 		} else {
-			count++
+			if !shouldSkipItem(rustFileName, item.Name) {
+				count++
+			}
 		}
 	}
 	return count
@@ -416,6 +427,43 @@ var skipTraits = map[string]bool{
 	"std::ops::IndexMut":  true,
 	"core::ops::Index":    true,
 	"core::ops::IndexMut": true,
+	// Default trait (Go uses zero values)
+	"Default":             true,
+	"std::default::Default": true,
+	"core::default::Default": true,
+	// Deref/DerefMut traits (Go doesn't have operator overloading)
+	"Deref":               true,
+	"DerefMut":            true,
+	"std::ops::Deref":     true,
+	"std::ops::DerefMut":  true,
+	"core::ops::Deref":    true,
+	"core::ops::DerefMut": true,
+	// Serde serialization traits
+	"Serialize":           true,
+	"Deserialize":         true,
+	"serde::Serialize":    true,
+	"serde::Deserialize":  true,
+	"serde::ser::Serialize": true,
+	"serde::de::Deserialize": true,
+}
+
+// skipItems lists specific Rust items that don't need Go equivalents.
+// Key format: "file:itemname" (e.g., "ast.rs:is") or just "itemname" for global skip.
+var skipItems = map[string]bool{
+	// Generic Rust functions replaced by Go type assertions
+	"ast.rs:is":   true, // fn is<T>() - use type assertion in Go
+	"ast.rs:cast": true, // fn cast<T>() - use type assertion in Go
+	"ast.rs:hash": true, // Hash trait method on Expr
+}
+
+// shouldSkipItem checks if a specific item should be skipped.
+func shouldSkipItem(file, name string) bool {
+	// Check file-specific skip
+	if skipItems[file+":"+name] {
+		return true
+	}
+	// Check global skip
+	return skipItems[name]
 }
 
 // shouldSkipTrait checks if a trait should be skipped, handling generic parameters.
@@ -452,6 +500,47 @@ func flattenItems(items []RustItem) []RustItem {
 		}
 	}
 	return flat
+}
+
+// parseGoFileWithSplits parses the main Go file and any subsplit files matching the pattern.
+// For example, if path is "syntax/ast.go", it will also parse "syntax/ast_subsplit_*.go" files.
+// This allows large Rust files to be split across multiple Go files while avoiding
+// accidental collisions with legitimately named files.
+//
+// Naming convention:
+//   - Main file: ast.go
+//   - Split files: ast_subsplit_expr.go, ast_subsplit_pattern.go, etc.
+func parseGoFileWithSplits(path string, verbose bool) []GoItem {
+	var allItems []GoItem
+
+	// Parse the main file
+	mainItems := parseGoFile(path, verbose)
+	allItems = append(allItems, mainItems...)
+
+	// Look for subsplit files: ast.go -> ast_subsplit_*.go
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+	name := strings.TrimSuffix(base, ".go")
+
+	// Pattern for subsplit files: name_subsplit_*.go (e.g., ast_subsplit_expr.go)
+	pattern := filepath.Join(dir, name+"_subsplit_*.go")
+	matches, err := filepath.Glob(pattern)
+	if err == nil {
+		sort.Strings(matches) // Consistent ordering
+		for _, match := range matches {
+			// Skip test files (shouldn't match pattern, but be safe)
+			if strings.HasSuffix(match, "_test.go") {
+				continue
+			}
+			if verbose {
+				fmt.Fprintf(os.Stderr, "  Including subsplit file: %s\n", match)
+			}
+			splitItems := parseGoFile(match, verbose)
+			allItems = append(allItems, splitItems...)
+		}
+	}
+
+	return allItems
 }
 
 func parseGoFile(path string, verbose bool) []GoItem {
@@ -612,11 +701,21 @@ func compareItems(comp *FileComparison, verbose bool) {
 	goIndex := make(map[string]GoItem)
 	goMethods := make(map[string][]GoItem) // receiver.method -> items
 
+	// isTypeKind returns true for types (preferred over methods for name matching)
+	isTypeKind := func(kind string) bool {
+		return kind == "struct" || kind == "interface" || kind == "type"
+	}
+
 	for _, item := range comp.GoItems {
-		// Index by exact name
-		goIndex[item.Name] = item
+		// Index by exact name, but prefer types over methods
+		if existing, ok := goIndex[item.Name]; !ok || (isTypeKind(item.Kind) && !isTypeKind(existing.Kind)) {
+			goIndex[item.Name] = item
+		}
 		// Index by lowercase for case-insensitive matching
-		goIndex[strings.ToLower(item.Name)] = item
+		lowerName := strings.ToLower(item.Name)
+		if existing, ok := goIndex[lowerName]; !ok || (isTypeKind(item.Kind) && !isTypeKind(existing.Kind)) {
+			goIndex[lowerName] = item
+		}
 
 		if item.Kind == "method" && item.Receiver != "" {
 			recv := strings.TrimPrefix(item.Receiver, "*")
@@ -643,21 +742,28 @@ func compareItems(comp *FileComparison, verbose bool) {
 		// For methods, look up by receiver.method
 		if rustItem.SelfType != nil {
 			selfType := normalizeRustType(*rustItem.SelfType)
-			for _, goName := range goNames {
-				key := selfType + "." + goName
-				if methods, ok := goMethods[key]; ok {
-					goItem = methods[0]
-					found = true
-					matchedGo[goItem.Name] = true
+			// Try multiple receiver type variants: Type, AstType
+			selfTypes := []string{selfType, "Ast" + selfType}
+			for _, st := range selfTypes {
+				if found {
 					break
 				}
-				// Try lowercase key as fallback
-				keyLower := strings.ToLower(selfType) + "." + strings.ToLower(goName)
-				if methods, ok := goMethods[keyLower]; ok {
-					goItem = methods[0]
-					found = true
-					matchedGo[goItem.Name] = true
-					break
+				for _, goName := range goNames {
+					key := st + "." + goName
+					if methods, ok := goMethods[key]; ok {
+						goItem = methods[0]
+						found = true
+						matchedGo[goItem.Name] = true
+						break
+					}
+					// Try lowercase key as fallback
+					keyLower := strings.ToLower(st) + "." + strings.ToLower(goName)
+					if methods, ok := goMethods[keyLower]; ok {
+						goItem = methods[0]
+						found = true
+						matchedGo[goItem.Name] = true
+						break
+					}
 				}
 			}
 		}
@@ -666,27 +772,36 @@ func compareItems(comp *FileComparison, verbose bool) {
 		if !found {
 			for _, goName := range goNames {
 				if item, ok := goIndex[goName]; ok {
-					goItem = item
-					found = true
-					matchedGo[goItem.Name] = true
-					break
+					// Only match if kinds are compatible
+					if areKindsCompatible(rustItem.Kind, item.Kind) {
+						goItem = item
+						found = true
+						matchedGo[goItem.Name] = true
+						break
+					}
 				}
 				// Try lowercase as fallback
 				if item, ok := goIndex[strings.ToLower(goName)]; ok {
-					goItem = item
-					found = true
-					matchedGo[goItem.Name] = true
-					break
+					if areKindsCompatible(rustItem.Kind, item.Kind) {
+						goItem = item
+						found = true
+						matchedGo[goItem.Name] = true
+						break
+					}
 				}
 			}
 		}
 
 		if !found {
-			comp.Missing = append(comp.Missing, MissingItem{
-				Name:      rustItem.Name,
-				Kind:      rustItem.Kind,
-				Signature: formatRustSignature(rustItem),
-			})
+			// Skip items that don't need Go equivalents
+			rustFileName := filepath.Base(comp.RustFile)
+			if !shouldSkipItem(rustFileName, rustItem.Name) {
+				comp.Missing = append(comp.Missing, MissingItem{
+					Name:      rustItem.Name,
+					Kind:      rustItem.Kind,
+					Signature: formatRustSignature(rustItem),
+				})
+			}
 		} else {
 			// Check signature compatibility
 			if diff := checkSignature(rustItem, goItem); diff != nil {
@@ -827,6 +942,26 @@ func formatRustSignature(item RustItem) string {
 	default:
 		return item.Kind
 	}
+}
+
+// areKindsCompatible checks if a Rust kind can reasonably match a Go kind.
+// This is used during matching to avoid matching e.g., Rust fn to Go interface.
+func areKindsCompatible(rustKind, goKind string) bool {
+	switch rustKind {
+	case "fn":
+		return goKind == "func" || goKind == "method"
+	case "struct":
+		return goKind == "struct" || goKind == "type"
+	case "enum":
+		return goKind == "interface" || goKind == "struct" || goKind == "type"
+	case "trait":
+		return goKind == "interface"
+	case "type":
+		return goKind == "type" || goKind == "struct" || goKind == "interface"
+	case "const", "static":
+		return goKind == "const" || goKind == "var"
+	}
+	return true // Default: allow match
 }
 
 func checkSignature(rust RustItem, goItem GoItem) *SignatureDiff {
