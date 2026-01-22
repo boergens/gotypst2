@@ -24,6 +24,7 @@ import (
 // CrateMapping defines how Rust crates map to Go packages.
 var CrateMapping = map[string]string{
 	"typst-syntax":  "syntax",
+	"typst-timing":  "timing",
 	"typst-utils":   "utils",
 	"typst-eval":    "eval",
 	"typst-realize": "realize",
@@ -178,10 +179,12 @@ func main() {
 
 	// Process each Rust file
 	for _, crate := range rustApi.Crates {
+		// Check if lib.rs is the only source file (single-file crate)
+		singleFileCrate := len(crate.Files) == 1 && strings.HasSuffix(crate.Files[0].Path, "lib.rs")
 		for _, rustFile := range crate.Files {
-			goPath := mapRustToGoPath(rustFile.Path)
+			goPath := mapRustToGoPath(rustFile.Path, singleFileCrate)
 			if goPath == "" {
-				continue // Skip lib.rs, mod.rs, etc.
+				continue // Skip lib.rs (in multi-file crates), mod.rs, etc.
 			}
 
 			comp := FileComparison{
@@ -326,7 +329,7 @@ func buildGoFileIndex(goDir string) map[string]string {
 	return index
 }
 
-func mapRustToGoPath(rustPath string) string {
+func mapRustToGoPath(rustPath string, singleFileCrate bool) string {
 	// typst-eval/src/call.rs -> eval/call.go
 	parts := strings.Split(rustPath, "/")
 	if len(parts) < 3 {
@@ -343,8 +346,16 @@ func mapRustToGoPath(rustPath string) string {
 	rest := parts[2:]
 
 	fileName := rest[len(rest)-1]
-	// Skip mod.rs and lib.rs - they're typically just re-exports
-	if fileName == "mod.rs" || fileName == "lib.rs" {
+	// Skip mod.rs - it's typically just re-exports
+	if fileName == "mod.rs" {
+		return ""
+	}
+	// Map lib.rs to <pkg>/<pkg>.go only for single-file crates (e.g. typst-timing)
+	// In multi-file crates, lib.rs is typically just re-exports
+	if fileName == "lib.rs" {
+		if singleFileCrate {
+			return filepath.Join(goPkg, goPkg+".go")
+		}
 		return ""
 	}
 
@@ -438,6 +449,10 @@ var skipTraits = map[string]bool{
 	"std::ops::DerefMut":  true,
 	"core::ops::Deref":    true,
 	"core::ops::DerefMut": true,
+	// Drop trait (Go uses explicit Close/End methods or defer)
+	"Drop":                true,
+	"std::ops::Drop":      true,
+	"core::ops::Drop":     true,
 	// Serde serialization traits
 	"Serialize":           true,
 	"Deserialize":         true,

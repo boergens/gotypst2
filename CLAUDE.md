@@ -6,6 +6,8 @@ Go port of the Typst compiler, starting with the syntax crate.
 
 **IMPORTANT:** The following modules are considered stable and should NOT be modified without explicit user consent, even in accept-edits mode:
 
+- `syntax/` - The typst-syntax port (100% API coverage, 100% signature match)
+- `timing/` - The typst-timing port (100% API coverage, 100% signature match)
 - `utils/` - The typst-utils port (100% API coverage, 100% signature match)
 - `tools/portcheck/` - The Rust→Go API validation tool
 
@@ -33,7 +35,11 @@ If changes to these modules are needed, always ask the user first and explain wh
 │   ├── ast_subsplit_literal.go   # Literals (Int, Float, Str, Bool, etc.)
 │   ├── ast_subsplit_markup.go    # Markup nodes (Text, Strong, Emph, etc.)
 │   ├── ast_subsplit_math.go      # Math nodes (Equation, MathFrac, etc.)
-│   └── ast_subsplit_pattern.go   # Patterns and imports
+│   ├── ast_subsplit_pattern.go   # Patterns and imports
+│   ├── highlight.go  # Syntax highlighting (Tag, Highlight, HighlightHTML)
+│   └── reparser.go   # Incremental reparsing
+├── timing/           # Go port of typst-timing crate
+│   └── timing.go     # TimingScope, Enable/Disable, ExportJSON
 ├── utils/            # Go port of typst-utils crate
 │   ├── utils.go      # Core utilities (MathClass, GroupByKey, Numeric, etc.)
 │   ├── bitset.go     # BitSet, SmallBitSet
@@ -187,55 +193,15 @@ syntax/
 
 The `_subsplit_` prefix is intentionally verbose to avoid collisions with legitimate file names. All items from the main file and its subsplit files are combined when checking against the corresponding Rust file.
 
-## Current Progress
+## Current Port Status
 
-Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
+All three crates are at 100% API coverage and 100% signature match. Validate with:
 
-### Ported Files (typst-syntax)
-- ✅ kind.go - SyntaxKind enum
-- ✅ set.go - SyntaxSet bitset
-- ✅ span.go - Span and Spanned types
-- ✅ lines.go - Text buffer
-- ✅ source.go - Source file management
-- ✅ node.go - SyntaxNode, LinkedNode, SyntaxError
-- ✅ lexer.go - Lexer, Scanner, tokenization
-- ✅ path.go - VirtualPath, RootedPath, FileId interning
-- ✅ package.go - PackageSpec, PackageVersion, PackageManifest
-- ✅ parser.go - Recursive descent parser (markup, math, full code expression parsing)
-
-### Ported Files (continued)
-- ✅ ast.go - Typed AST nodes (split across ast.go and ast_subsplit_*.go files)
-
-### Ported Files (typst-utils)
-- ✅ utils.go - Core utilities (MathClass, GroupByKey, Numeric interface, slice helpers)
-- ✅ bitset.go - BitSet, SmallBitSet
-- ✅ hash.go - Hash128, LazyHash, ManuallyHash, HashLock (uses github.com/dchest/siphash)
-- ✅ pico.go - PicoStr, ResolvedPicoStr (interned strings with bitcode encoding)
-- ✅ scalar.go - Scalar (f64 with Eq/Hash support)
-- ✅ version.go - TypstVersion, Version(), DisplayCommit()
-- ✅ deferred.go - Deferred (lazy goroutine execution)
-- ✅ duration.go - FormatDuration (human-readable duration formatting)
-- ✅ listset.go - ListSet (set backed by sorted/unsorted slice)
-- ✅ protected.go - Protected (value wrapper requiring access justification)
-- ✅ round.go - RoundWithPrecision, RoundIntWithPrecision
-- ✅ fat.go - Fat pointer utilities (adapted for Go interfaces)
-- ✅ macros.go - Singleton helper (Rust singleton!/sub_impl!/assign_impl! equivalents)
-
-### Remaining Files (typst-syntax)
-- ⬚ highlight.go - Syntax highlighting
-- ⬚ reparser.go - Incremental reparsing
-
-### Current API Coverage
-
-**typst-syntax:**
-Run `go run ./tools/portcheck -crate typst-syntax` to see current port status.
-- API Coverage: 98.3%
-- Signature Match: 100%
-
-**typst-utils:**
-Run `go run ./tools/portcheck -crate typst-utils` to see current port status.
-- API Coverage: 100%
-- Signature Match: 100%
+```bash
+go run ./tools/portcheck -crate typst-syntax
+go run ./tools/portcheck -crate typst-timing
+go run ./tools/portcheck -crate typst-utils
+```
 
 ## Dependencies
 

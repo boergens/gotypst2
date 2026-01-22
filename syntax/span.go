@@ -29,6 +29,9 @@ const (
 	spanRangePartMask uint64 = (1 << spanRangePartBits) - 1
 )
 
+// SpanFULL is the full numbering range for span assignment.
+var SpanFULL = Range64{Start: 0, End: spanRangeBase}
+
 // Detached creates a span that does not point into any file.
 func Detached() Span {
 	return Span{Bits: spanDetached}

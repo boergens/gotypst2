@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"fmt"
+	"gotypst2/utils"
 	"strconv"
 	"strings"
 )
@@ -439,10 +440,13 @@ func (PackageInfo) New(name string, version PackageVersion, entrypoint string) *
 }
 
 // Compiler returns the current compiler version.
-// Note: This returns a placeholder version since we don't have access to typst_utils.
 func (PackageVersion) Compiler() PackageVersion {
-	// TODO: Return actual compiler version when available
-	return PackageVersion{Major: 0, Minor: 12, Patch: 0}
+	v := utils.Version()
+	return PackageVersion{
+		Major: v.Major(),
+		Minor: v.Minor(),
+		Patch: v.Patch(),
+	}
 }
 
 // specScanner is a simple scanner for parsing package specifications.

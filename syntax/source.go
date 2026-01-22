@@ -1,5 +1,7 @@
 package syntax
 
+import "gotypst2/timing"
+
 // Source is a source file.
 //
 // All line and column indices start at zero, just like byte indices. Only for
@@ -12,6 +14,8 @@ type Source struct {
 
 // New creates a new source file.
 func (Source) New(id FileId, text string) *Source {
+	scope := (timing.TimingScope{}).New("create source")
+	defer scope.End()
 	lines := Lines{}.New(text)
 	// TODO: Parse the text and create the syntax tree
 	root := &SyntaxNode{}
@@ -57,6 +61,8 @@ func (s *Source) Lines() *Lines {
 //
 // Returns the range in the new source that was ultimately reparsed (start, end).
 func (s *Source) Replace(newText string) (start, end int) {
+	scope := (timing.TimingScope{}).New("replace source")
+	defer scope.End()
 	prefix, suffix, changed := s.LineData.ReplacementRange(newText)
 	if !changed {
 		return 0, 0

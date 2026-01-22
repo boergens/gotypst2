@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"fmt"
+	"gotypst2/utils"
 	"strconv"
 	"strings"
 	"unicode"
@@ -1335,21 +1336,13 @@ func isASCIIAlphanumeric(c rune) bool {
 }
 
 func isOpeningDelimiter(c rune) bool {
-	// Common opening delimiters
-	switch c {
-	case '(', '[', '{', '\u2308', '\u230A', '\u27E6', '\u27E8', '\u27EA', '\u2329':
-		return true
-	}
-	return false
+	mc := utils.DefaultMathClass(c)
+	return mc != nil && *mc == utils.MathClassOpening
 }
 
 func isClosingDelimiter(c rune) bool {
-	// Common closing delimiters
-	switch c {
-	case ')', ']', '}', '\u2309', '\u230B', '\u27E7', '\u27E9', '\u27EB', '\u232A':
-		return true
-	}
-	return false
+	mc := utils.DefaultMathClass(c)
+	return mc != nil && *mc == utils.MathClassClosing
 }
 
 func countNewlines(text string) int {

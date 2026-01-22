@@ -1,10 +1,18 @@
 package syntax
 
+import (
+	"gotypst2/timing"
+	"gotypst2/utils"
+	"unicode"
+)
+
 // Maximum nesting depth to prevent stack overflow.
 const maxDepth = 256
 
 // Parse parses a source file as top-level markup.
 func Parse(text string) *SyntaxNode {
+	scope := (timing.TimingScope{}).New("parse")
+	defer scope.End()
 	p := newParser(text, 0, ModeMarkup)
 	markupExprs(p, true, SyntaxSetOf(End))
 	return p.finishInto(Markup)
@@ -12,6 +20,8 @@ func Parse(text string) *SyntaxNode {
 
 // ParseCode parses top-level code.
 func ParseCode(text string) *SyntaxNode {
+	scope := (timing.TimingScope{}).New("parse code")
+	defer scope.End()
 	p := newParser(text, 0, ModeCode)
 	codeExprs(p, SyntaxSetOf(End))
 	return p.finishInto(Code)
@@ -19,6 +29,8 @@ func ParseCode(text string) *SyntaxNode {
 
 // ParseMath parses top-level math.
 func ParseMath(text string) *SyntaxNode {
+	scope := (timing.TimingScope{}).New("parse math")
+	defer scope.End()
 	p := newParser(text, 0, ModeMath)
 	mathExprs(p, SyntaxSetOf(End))
 	return p.finishInto(Math)
@@ -765,15 +777,6 @@ const (
 	mathRootPrec = 2
 )
 
-// Assoc represents operator associativity.
-type Assoc int
-
-const (
-	AssocNone Assoc = iota
-	AssocLeft
-	AssocRight
-)
-
 // mathOp returns the wrapper kind, associativity, and precedence for math operators.
 func mathOp(kind SyntaxKind, hadTrivia bool) (SyntaxKind, Assoc, int) {
 	switch kind {
@@ -832,12 +835,23 @@ func mathArgs(p *Parser) {
 
 // isMathAlphabetic returns whether text is alphabetic for math continuability.
 func isMathAlphabetic(text string) bool {
-	for _, r := range text {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+	runes := []rune(text)
+	if len(runes) == 1 {
+		c := runes[0]
+		if unicode.IsLetter(c) {
 			return true
 		}
+		if mc := utils.DefaultMathClass(c); mc != nil && *mc == utils.MathClassAlphabetic {
+			return true
+		}
+		return false
 	}
-	return false
+	for _, r := range runes {
+		if !unicode.IsLetter(r) {
+			return false
+		}
+	}
+	return len(runes) > 0
 }
 
 // MathExprSet returns the set of syntax kinds that can start a math expression.
@@ -892,7 +906,7 @@ func codeExprPrec(p *Parser, atomic bool, minPrec uint8) {
 
 	m := p.marker()
 	if !atomic && p.atSet(UNARYOP) {
-		op := UnOpFromKind(p.current())
+		op := UnOp(0).FromKind(p.current())
 		p.eat()
 		codeExprPrec(p, atomic, op.Precedence())
 		p.wrap(m, Unary)
@@ -922,7 +936,7 @@ func codeExprPrec(p *Parser, atomic bool, minPrec uint8) {
 
 		var binop *BinOp
 		if p.atSet(BINARYOP) {
-			op := BinOpFromKind(p.current())
+			op := BinOp(0).FromKind(p.current())
 			binop = &op
 		} else if minPrec <= BinOpNotIn.Precedence() && p.eatIf(Not) {
 			if p.at(In) {
@@ -1697,4 +1711,44 @@ func patternLeaf(p *Parser, reassignment bool, seen map[string]bool, dupe string
 			node.Expected("pattern")
 		}
 	}
+}
+
+// reparseMarkup reparses a subsection of markup incrementally.
+func reparseMarkup(
+	text string,
+	rangeStart, rangeEnd int,
+	atStart *bool,
+	nesting *int,
+	topLevel bool,
+) []*SyntaxNode {
+	p := newParser(text, rangeStart, ModeMarkup)
+	*atStart = *atStart || p.hadNewline()
+	for !p.end() && p.currentStart() < rangeEnd {
+		// If not top-level and at a new RightBracket, stop the reparse.
+		if !topLevel && *nesting == 0 && p.at(RightBracket) {
+			break
+		}
+		markupExpr(p, *atStart, nesting)
+		*atStart = p.hadNewline()
+	}
+	if !p.balanced || p.currentStart() != rangeEnd {
+		return nil
+	}
+	return p.finish()
+}
+
+// reparseBlock reparses a full content or code block.
+func reparseBlock(text string, rangeStart, rangeEnd int) *SyntaxNode {
+	p := newParser(text, rangeStart, ModeCode)
+	if !p.at(LeftBracket) && !p.at(LeftBrace) {
+		return nil
+	}
+	block(p)
+	if p.balanced && p.prevEnd() == rangeEnd {
+		nodes := p.finish()
+		if len(nodes) > 0 {
+			return nodes[0]
+		}
+	}
+	return nil
 }
