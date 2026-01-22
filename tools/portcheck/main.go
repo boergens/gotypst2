@@ -1,0 +1,971 @@
+// portcheck - Verify Go port matches Rust API surface
+//
+// Usage: go run ./tools/portcheck [options]
+//
+// This tool enforces 1:1 mapping between Rust and Go files.
+// It consumes JSON from the rustapi tool and compares against Go source.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// CrateMapping defines how Rust crates map to Go packages.
+var CrateMapping = map[string]string{
+	"typst-syntax":  "syntax",
+	"typst-eval":    "eval",
+	"typst-realize": "realize",
+	"typst-layout":  "layout",
+	"typst-library": "library",
+	"typst-pdf":     "pdf",
+	"typst-html":    "html",
+	"typst-svg":     "svg",
+	"typst-kit":     "kit",
+	"typst-render":  "render",
+}
+
+// Rust API types (from rustapi JSON output)
+type RustApiReport struct {
+	Crates []RustCrate `json:"crates"`
+}
+
+type RustCrate struct {
+	Name  string     `json:"name"`
+	Files []RustFile `json:"files"`
+}
+
+type RustFile struct {
+	Path  string     `json:"path"`
+	Items []RustItem `json:"items"`
+}
+
+type RustItem struct {
+	Kind       string        `json:"kind"`
+	Name       string        `json:"name"`
+	Visibility *string       `json:"visibility,omitempty"`
+	Generics   []string      `json:"generics,omitempty"`
+	Params     []RustParam   `json:"params,omitempty"`
+	ReturnType *string       `json:"return_type,omitempty"`
+	Fields     []RustField   `json:"fields,omitempty"`
+	Variants   []RustVariant `json:"variants,omitempty"`
+	Methods    []RustItem    `json:"methods,omitempty"`
+	TraitName  *string       `json:"trait_name,omitempty"`
+	SelfType   *string       `json:"self_type,omitempty"`
+	Line       int           `json:"line"`
+}
+
+type RustParam struct {
+	Name    string `json:"name"`
+	Type    string `json:"type"`
+	Mutable bool   `json:"mutable,omitempty"`
+	IsSelf  bool   `json:"is_self,omitempty"`
+}
+
+type RustField struct {
+	Name       string  `json:"name"`
+	Type       string  `json:"type"`
+	Visibility *string `json:"visibility,omitempty"`
+}
+
+type RustVariant struct {
+	Name   string      `json:"name"`
+	Kind   string      `json:"kind"` // unit, tuple, struct
+	Fields []RustField `json:"fields,omitempty"`
+}
+
+// Go API types
+type GoItem struct {
+	Kind       string
+	Name       string
+	Receiver   string // For methods
+	Params     []GoParam
+	Results    []GoParam
+	Fields     []GoField
+	Methods    []GoItem // For interfaces
+	File       string
+	Line       int
+	IsExported bool
+}
+
+type GoParam struct {
+	Name string
+	Type string
+}
+
+type GoField struct {
+	Name string
+	Type string
+}
+
+// Comparison types
+type FileComparison struct {
+	RustFile      string
+	ExpectedGo    string
+	ActualGo      string
+	GoExists      bool
+	RustItems     []RustItem
+	GoItems       []GoItem
+	Missing       []MissingItem
+	Extra         []string
+	SignatureDiff []SignatureDiff
+}
+
+type MissingItem struct {
+	Name      string
+	Kind      string
+	Signature string
+}
+
+type SignatureDiff struct {
+	Name       string
+	Kind       string
+	RustSig    string
+	GoSig      string
+	Difference string
+}
+
+type Report struct {
+	Summary     Summary
+	Comparisons []FileComparison
+}
+
+type Summary struct {
+	TotalRustFiles    int
+	TotalGoFiles      int
+	MappedFiles       int
+	MissingGoFiles    int
+	TotalRustItems    int
+	TotalGoItems      int
+	MissingItems      int
+	ExtraItems        int
+	SignatureMismatch int
+	CompletionPct     float64
+	SignatureMatchPct float64
+}
+
+func main() {
+	rustDir := flag.String("rust", "typst-reference/crates", "Rust crates directory")
+	goDir := flag.String("go", ".", "Go packages directory")
+	outputFormat := flag.String("format", "text", "Output format: text, json")
+	verbose := flag.Bool("v", false, "Verbose output")
+	filterCrate := flag.String("crate", "", "Filter to specific crate")
+	showMatched := flag.Bool("matched", false, "Show matched items too")
+	flag.Parse()
+
+	// Run rustapi to get Rust API
+	rustApi := getRustApi(*rustDir, *filterCrate)
+	if rustApi == nil {
+		fmt.Fprintln(os.Stderr, "Failed to get Rust API")
+		os.Exit(1)
+	}
+
+	// Build Go file index (for future use in smarter matching)
+	_ = buildGoFileIndex(*goDir)
+
+	report := &Report{}
+
+	// Process each Rust file
+	for _, crate := range rustApi.Crates {
+		for _, rustFile := range crate.Files {
+			goPath := mapRustToGoPath(rustFile.Path)
+			if goPath == "" {
+				continue // Skip lib.rs, mod.rs, etc.
+			}
+
+			comp := FileComparison{
+				RustFile:   rustFile.Path,
+				ExpectedGo: goPath,
+				RustItems:  rustFile.Items,
+			}
+			report.Summary.TotalRustFiles++
+			report.Summary.TotalRustItems += countItems(rustFile.Items)
+
+			// Find corresponding Go file
+			goFullPath := filepath.Join(*goDir, goPath)
+			if _, err := os.Stat(goFullPath); err == nil {
+				comp.GoExists = true
+				comp.ActualGo = goPath
+				comp.GoItems = parseGoFile(goFullPath, *verbose)
+				report.Summary.TotalGoFiles++
+				report.Summary.TotalGoItems += len(comp.GoItems)
+				report.Summary.MappedFiles++
+
+				// Compare
+				compareItems(&comp, *verbose)
+				report.Summary.MissingItems += len(comp.Missing)
+				report.Summary.ExtraItems += len(comp.Extra)
+				report.Summary.SignatureMismatch += len(comp.SignatureDiff)
+			} else {
+				// Try alternate naming
+				altPaths := alternateGoPaths(goPath)
+				found := false
+				for _, alt := range altPaths {
+					altFull := filepath.Join(*goDir, alt)
+					if _, err := os.Stat(altFull); err == nil {
+						comp.GoExists = true
+						comp.ActualGo = alt
+						comp.GoItems = parseGoFile(altFull, *verbose)
+						report.Summary.TotalGoFiles++
+						report.Summary.TotalGoItems += len(comp.GoItems)
+						report.Summary.MappedFiles++
+						compareItems(&comp, *verbose)
+						report.Summary.MissingItems += len(comp.Missing)
+						report.Summary.ExtraItems += len(comp.Extra)
+						report.Summary.SignatureMismatch += len(comp.SignatureDiff)
+						found = true
+						break
+					}
+				}
+				if !found {
+					comp.GoExists = false
+					report.Summary.MissingGoFiles++
+					// All items are missing
+					for _, item := range flattenItems(rustFile.Items) {
+						comp.Missing = append(comp.Missing, MissingItem{
+							Name:      item.Name,
+							Kind:      item.Kind,
+							Signature: formatRustSignature(item),
+						})
+					}
+					report.Summary.MissingItems += len(comp.Missing)
+				}
+			}
+
+			report.Comparisons = append(report.Comparisons, comp)
+		}
+	}
+
+	// Calculate percentages
+	if report.Summary.TotalRustItems > 0 {
+		matched := report.Summary.TotalRustItems - report.Summary.MissingItems
+		report.Summary.CompletionPct = float64(matched) / float64(report.Summary.TotalRustItems) * 100
+		if matched > 0 {
+			sigMatched := matched - report.Summary.SignatureMismatch
+			report.Summary.SignatureMatchPct = float64(sigMatched) / float64(matched) * 100
+		}
+	}
+
+	// Output
+	switch *outputFormat {
+	case "json":
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		enc.Encode(report)
+	default:
+		printTextReport(report, *verbose, *showMatched)
+	}
+}
+
+func getRustApi(rustDir, filterCrate string) *RustApiReport {
+	// Find rustapi binary
+	rustapiBin := "./tools/rustapi/target/release/rustapi"
+	if _, err := os.Stat(rustapiBin); err != nil {
+		// Try debug build
+		rustapiBin = "./tools/rustapi/target/debug/rustapi"
+		if _, err := os.Stat(rustapiBin); err != nil {
+			fmt.Fprintln(os.Stderr, "rustapi not found. Run: cd tools/rustapi && cargo build --release")
+			return nil
+		}
+	}
+
+	args := []string{"--dir", rustDir, "--format", "json"}
+	if filterCrate != "" {
+		args = append(args, "--crate-filter", filterCrate)
+	}
+
+	cmd := exec.Command(rustapiBin, args...)
+	output, err := cmd.Output()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "rustapi failed: %v\n", err)
+		return nil
+	}
+
+	var report RustApiReport
+	if err := json.Unmarshal(output, &report); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to parse rustapi output: %v\n", err)
+		return nil
+	}
+
+	return &report
+}
+
+func buildGoFileIndex(goDir string) map[string]string {
+	index := make(map[string]string)
+	filepath.Walk(goDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			if info != nil && info.IsDir() {
+				name := info.Name()
+				if name == "vendor" || name == ".git" || name == "typst-reference" || name == "tools" {
+					return filepath.SkipDir
+				}
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		rel, _ := filepath.Rel(goDir, path)
+		index[rel] = path
+		return nil
+	})
+	return index
+}
+
+func mapRustToGoPath(rustPath string) string {
+	// typst-eval/src/call.rs -> eval/call.go
+	parts := strings.Split(rustPath, "/")
+	if len(parts) < 3 {
+		return ""
+	}
+
+	crate := parts[0]
+	goPkg, ok := CrateMapping[crate]
+	if !ok {
+		return ""
+	}
+
+	// Skip "src" directory
+	rest := parts[2:]
+
+	fileName := rest[len(rest)-1]
+	// Skip mod.rs and lib.rs - they're typically just re-exports
+	if fileName == "mod.rs" || fileName == "lib.rs" {
+		return ""
+	}
+
+	fileName = strings.TrimSuffix(fileName, ".rs") + ".go"
+	rest[len(rest)-1] = fileName
+
+	return filepath.Join(append([]string{goPkg}, rest...)...)
+}
+
+func alternateGoPaths(goPath string) []string {
+	var alts []string
+	dir := filepath.Dir(goPath)
+	base := filepath.Base(goPath)
+	name := strings.TrimSuffix(base, ".go")
+
+	// Try types.go (common pattern)
+	alts = append(alts, filepath.Join(dir, "types.go"))
+	// Try doc.go
+	alts = append(alts, filepath.Join(dir, "doc.go"))
+	// Try singular/plural variations
+	if strings.HasSuffix(name, "s") {
+		alts = append(alts, filepath.Join(dir, name[:len(name)-1]+".go"))
+	} else {
+		alts = append(alts, filepath.Join(dir, name+"s.go"))
+	}
+
+	return alts
+}
+
+func countItems(items []RustItem) int {
+	count := 0
+	for _, item := range items {
+		if item.Kind == "impl" {
+			// Skip trait impls that don't need Go equivalents
+			if item.TraitName != nil && skipTraits[*item.TraitName] {
+				continue
+			}
+			count += len(item.Methods)
+		} else {
+			count++
+		}
+	}
+	return count
+}
+
+// Rust traits that don't need Go equivalents (formatting, debugging, conversion, etc.)
+var skipTraits = map[string]bool{
+	// Debug/Display formatting
+	"Debug":               true,
+	"Display":             true,
+	"fmt::Debug":          true,
+	"fmt::Display":        true,
+	"std::fmt::Debug":     true,
+	"std::fmt::Display":   true,
+	"core::fmt::Debug":    true,
+	"core::fmt::Display":  true,
+	// Hash trait
+	"Hash":                true,
+	"hash::Hash":          true,
+	"std::hash::Hash":     true,
+	"core::hash::Hash":    true,
+	// AsRef/AsMut conversion traits
+	"AsRef":               true,
+	"AsMut":               true,
+	"AsRef<str>":          true,
+	"AsRef < str >":       true,
+	"std::convert::AsRef": true,
+	"core::convert::AsRef": true,
+}
+
+func flattenItems(items []RustItem) []RustItem {
+	var flat []RustItem
+	for _, item := range items {
+		if item.Kind == "impl" {
+			// Skip trait impls that don't need Go equivalents
+			if item.TraitName != nil && skipTraits[*item.TraitName] {
+				continue
+			}
+			for _, m := range item.Methods {
+				m.SelfType = item.SelfType
+				flat = append(flat, m)
+			}
+		} else {
+			flat = append(flat, item)
+		}
+	}
+	return flat
+}
+
+func parseGoFile(path string, verbose bool) []GoItem {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+	if err != nil {
+		if verbose {
+			fmt.Fprintf(os.Stderr, "Error parsing %s: %v\n", path, err)
+		}
+		return nil
+	}
+
+	var items []GoItem
+
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if !d.Name.IsExported() {
+				continue
+			}
+			item := GoItem{
+				Kind:       "func",
+				Name:       d.Name.Name,
+				File:       path,
+				Line:       fset.Position(d.Pos()).Line,
+				IsExported: true,
+			}
+			if d.Recv != nil && len(d.Recv.List) > 0 {
+				item.Receiver = typeToString(d.Recv.List[0].Type)
+				item.Kind = "method"
+			}
+			if d.Type.Params != nil {
+				for _, p := range d.Type.Params.List {
+					typ := typeToString(p.Type)
+					if len(p.Names) == 0 {
+						item.Params = append(item.Params, GoParam{Type: typ})
+					} else {
+						for _, n := range p.Names {
+							item.Params = append(item.Params, GoParam{Name: n.Name, Type: typ})
+						}
+					}
+				}
+			}
+			if d.Type.Results != nil {
+				for _, r := range d.Type.Results.List {
+					typ := typeToString(r.Type)
+					if len(r.Names) == 0 {
+						item.Results = append(item.Results, GoParam{Type: typ})
+					} else {
+						for _, n := range r.Names {
+							item.Results = append(item.Results, GoParam{Name: n.Name, Type: typ})
+						}
+					}
+				}
+			}
+			items = append(items, item)
+
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					if !s.Name.IsExported() {
+						continue
+					}
+					item := GoItem{
+						Name:       s.Name.Name,
+						File:       path,
+						Line:       fset.Position(s.Pos()).Line,
+						IsExported: true,
+					}
+					switch t := s.Type.(type) {
+					case *ast.StructType:
+						item.Kind = "struct"
+						if t.Fields != nil {
+							for _, f := range t.Fields.List {
+								typ := typeToString(f.Type)
+								if len(f.Names) == 0 {
+									item.Fields = append(item.Fields, GoField{Type: typ})
+								} else {
+									for _, n := range f.Names {
+										if n.IsExported() {
+											item.Fields = append(item.Fields, GoField{Name: n.Name, Type: typ})
+										}
+									}
+								}
+							}
+						}
+					case *ast.InterfaceType:
+						item.Kind = "interface"
+						if t.Methods != nil {
+							for _, m := range t.Methods.List {
+								if len(m.Names) > 0 && m.Names[0].IsExported() {
+									item.Methods = append(item.Methods, GoItem{
+										Kind: "method",
+										Name: m.Names[0].Name,
+									})
+								}
+							}
+						}
+					default:
+						item.Kind = "type"
+					}
+					items = append(items, item)
+
+				case *ast.ValueSpec:
+					for _, name := range s.Names {
+						if !name.IsExported() {
+							continue
+						}
+						kind := "var"
+						if d.Tok == token.CONST {
+							kind = "const"
+						}
+						items = append(items, GoItem{
+							Kind:       kind,
+							Name:       name.Name,
+							File:       path,
+							Line:       fset.Position(name.Pos()).Line,
+							IsExported: true,
+						})
+					}
+				}
+			}
+		}
+	}
+
+	return items
+}
+
+func typeToString(expr ast.Expr) string {
+	switch t := expr.(type) {
+	case *ast.Ident:
+		return t.Name
+	case *ast.StarExpr:
+		return "*" + typeToString(t.X)
+	case *ast.ArrayType:
+		if t.Len == nil {
+			return "[]" + typeToString(t.Elt)
+		}
+		return "[...]" + typeToString(t.Elt)
+	case *ast.MapType:
+		return "map[" + typeToString(t.Key) + "]" + typeToString(t.Value)
+	case *ast.SelectorExpr:
+		return typeToString(t.X) + "." + t.Sel.Name
+	case *ast.FuncType:
+		return "func(...)"
+	case *ast.InterfaceType:
+		return "interface{}"
+	case *ast.Ellipsis:
+		return "..." + typeToString(t.Elt)
+	default:
+		return "?"
+	}
+}
+
+func compareItems(comp *FileComparison, verbose bool) {
+	// Build Go item index by normalized name
+	goIndex := make(map[string]GoItem)
+	goMethods := make(map[string][]GoItem) // receiver.method -> items
+
+	for _, item := range comp.GoItems {
+		goIndex[item.Name] = item
+		goIndex[strings.ToLower(item.Name)] = item
+		goIndex[snakeToPascal(strings.ToLower(item.Name))] = item
+
+		if item.Kind == "method" && item.Receiver != "" {
+			recv := strings.TrimPrefix(item.Receiver, "*")
+			key := recv + "." + item.Name
+			goMethods[key] = append(goMethods[key], item)
+		}
+	}
+
+	// Track which Go items were matched
+	matchedGo := make(map[string]bool)
+
+	// Check each Rust item
+	rustItems := flattenItems(comp.RustItems)
+	for _, rustItem := range rustItems {
+		goName := rustToGoName(rustItem.Name)
+
+		var goItem GoItem
+		found := false
+
+		// For methods, look up by receiver.method
+		if rustItem.SelfType != nil {
+			selfType := normalizeRustType(*rustItem.SelfType)
+			key := selfType + "." + goName
+			if methods, ok := goMethods[key]; ok {
+				goItem = methods[0]
+				found = true
+				matchedGo[goItem.Name] = true
+			}
+		}
+
+		// Try direct name lookup
+		if !found {
+			if item, ok := goIndex[goName]; ok {
+				goItem = item
+				found = true
+				matchedGo[goItem.Name] = true
+			}
+		}
+
+		if !found {
+			comp.Missing = append(comp.Missing, MissingItem{
+				Name:      rustItem.Name,
+				Kind:      rustItem.Kind,
+				Signature: formatRustSignature(rustItem),
+			})
+		} else {
+			// Check signature compatibility
+			if diff := checkSignature(rustItem, goItem); diff != nil {
+				comp.SignatureDiff = append(comp.SignatureDiff, *diff)
+			}
+		}
+	}
+
+	// Find extra Go items (not in Rust)
+	for _, goItem := range comp.GoItems {
+		if !matchedGo[goItem.Name] {
+			comp.Extra = append(comp.Extra, goItem.Name)
+		}
+	}
+}
+
+func rustToGoName(name string) string {
+	// snake_case -> PascalCase
+	return snakeToPascal(name)
+}
+
+func snakeToPascal(s string) string {
+	parts := strings.Split(s, "_")
+	for i, p := range parts {
+		if len(p) > 0 {
+			parts[i] = strings.ToUpper(p[:1]) + p[1:]
+		}
+	}
+	return strings.Join(parts, "")
+}
+
+var genericRe = regexp.MustCompile(`<[^>]*>`)
+var lifetimeRe = regexp.MustCompile(`'[a-z]+\s*,?\s*`)
+
+func normalizeRustType(ty string) string {
+	// Remove generics and lifetimes
+	ty = genericRe.ReplaceAllString(ty, "")
+	ty = lifetimeRe.ReplaceAllString(ty, "")
+	ty = strings.TrimSpace(ty)
+	return snakeToPascal(ty)
+}
+
+func formatRustSignature(item RustItem) string {
+	switch item.Kind {
+	case "fn":
+		params := make([]string, 0, len(item.Params))
+		for _, p := range item.Params {
+			if p.IsSelf {
+				params = append(params, p.Type)
+			} else {
+				params = append(params, fmt.Sprintf("%s: %s", p.Name, p.Type))
+			}
+		}
+		ret := "()"
+		if item.ReturnType != nil {
+			ret = *item.ReturnType
+		}
+		return fmt.Sprintf("fn(%s) -> %s", strings.Join(params, ", "), ret)
+
+	case "struct":
+		if len(item.Fields) == 0 {
+			return "struct {}"
+		}
+		fields := make([]string, 0, len(item.Fields))
+		for _, f := range item.Fields {
+			fields = append(fields, fmt.Sprintf("%s: %s", f.Name, f.Type))
+		}
+		return fmt.Sprintf("struct { %s }", strings.Join(fields, ", "))
+
+	case "enum":
+		variants := make([]string, 0, len(item.Variants))
+		for _, v := range item.Variants {
+			variants = append(variants, v.Name)
+		}
+		return fmt.Sprintf("enum { %s }", strings.Join(variants, ", "))
+
+	case "trait":
+		methods := make([]string, 0, len(item.Methods))
+		for _, m := range item.Methods {
+			methods = append(methods, m.Name)
+		}
+		return fmt.Sprintf("trait { %s }", strings.Join(methods, ", "))
+
+	default:
+		return item.Kind
+	}
+}
+
+func checkSignature(rust RustItem, goItem GoItem) *SignatureDiff {
+	// Check kind compatibility
+	kindOk := false
+	switch rust.Kind {
+	case "fn":
+		kindOk = goItem.Kind == "func" || goItem.Kind == "method"
+	case "struct":
+		kindOk = goItem.Kind == "struct"
+	case "enum":
+		// Enums map to interface + variants, or sum type pattern
+		kindOk = goItem.Kind == "interface" || goItem.Kind == "struct" || goItem.Kind == "type"
+	case "trait":
+		kindOk = goItem.Kind == "interface"
+	case "type":
+		kindOk = goItem.Kind == "type" || goItem.Kind == "struct"
+	case "const", "static":
+		kindOk = goItem.Kind == "const" || goItem.Kind == "var"
+	}
+
+	if !kindOk {
+		return &SignatureDiff{
+			Name:       rust.Name,
+			Kind:       rust.Kind,
+			RustSig:    rust.Kind,
+			GoSig:      goItem.Kind,
+			Difference: fmt.Sprintf("kind mismatch: Rust %s vs Go %s", rust.Kind, goItem.Kind),
+		}
+	}
+
+	// For functions, check parameter count (rough check)
+	if rust.Kind == "fn" && (goItem.Kind == "func" || goItem.Kind == "method") {
+		rustParamCount := 0
+		for _, p := range rust.Params {
+			if !p.IsSelf {
+				rustParamCount++
+			}
+		}
+		goParamCount := len(goItem.Params)
+
+		// Allow some flexibility (Go might have different error handling, etc.)
+		if abs(rustParamCount-goParamCount) > 2 {
+			return &SignatureDiff{
+				Name:       rust.Name,
+				Kind:       rust.Kind,
+				RustSig:    formatRustSignature(rust),
+				GoSig:      formatGoSignature(goItem),
+				Difference: fmt.Sprintf("param count: Rust %d vs Go %d", rustParamCount, goParamCount),
+			}
+		}
+	}
+
+	// For structs, check field count
+	if rust.Kind == "struct" && goItem.Kind == "struct" {
+		if len(rust.Fields) > 0 && len(goItem.Fields) == 0 {
+			return &SignatureDiff{
+				Name:       rust.Name,
+				Kind:       rust.Kind,
+				RustSig:    formatRustSignature(rust),
+				GoSig:      formatGoSignature(goItem),
+				Difference: fmt.Sprintf("fields: Rust has %d, Go has none", len(rust.Fields)),
+			}
+		}
+	}
+
+	return nil
+}
+
+func formatGoSignature(item GoItem) string {
+	switch item.Kind {
+	case "func", "method":
+		params := make([]string, 0, len(item.Params))
+		for _, p := range item.Params {
+			if p.Name != "" {
+				params = append(params, fmt.Sprintf("%s %s", p.Name, p.Type))
+			} else {
+				params = append(params, p.Type)
+			}
+		}
+		results := make([]string, 0, len(item.Results))
+		for _, r := range item.Results {
+			results = append(results, r.Type)
+		}
+		ret := ""
+		if len(results) > 0 {
+			ret = " " + strings.Join(results, ", ")
+			if len(results) > 1 {
+				ret = " (" + strings.Join(results, ", ") + ")"
+			}
+		}
+		recv := ""
+		if item.Receiver != "" {
+			recv = fmt.Sprintf("(%s) ", item.Receiver)
+		}
+		return fmt.Sprintf("func %s%s(%s)%s", recv, item.Name, strings.Join(params, ", "), ret)
+
+	case "struct":
+		if len(item.Fields) == 0 {
+			return "struct {}"
+		}
+		fields := make([]string, 0, len(item.Fields))
+		for _, f := range item.Fields {
+			fields = append(fields, fmt.Sprintf("%s %s", f.Name, f.Type))
+		}
+		return fmt.Sprintf("struct { %s }", strings.Join(fields, "; "))
+
+	case "interface":
+		methods := make([]string, 0, len(item.Methods))
+		for _, m := range item.Methods {
+			methods = append(methods, m.Name)
+		}
+		return fmt.Sprintf("interface { %s }", strings.Join(methods, "; "))
+
+	default:
+		return item.Kind
+	}
+}
+
+func abs(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+func printTextReport(report *Report, verbose, showMatched bool) {
+	fmt.Println("╔══════════════════════════════════════════════════════════════════════════════╗")
+	fmt.Println("║                     RUST → GO PORT COMPLIANCE REPORT                        ║")
+	fmt.Println("╚══════════════════════════════════════════════════════════════════════════════╝")
+	fmt.Println()
+
+	// Summary
+	fmt.Println("┌─────────────────────────────────────────┐")
+	fmt.Println("│              SUMMARY                    │")
+	fmt.Println("├─────────────────────────────────────────┤")
+	fmt.Printf("│ Rust files scanned:     %-14d │\n", report.Summary.TotalRustFiles)
+	fmt.Printf("│ Go files found:         %-14d │\n", report.Summary.TotalGoFiles)
+	fmt.Printf("│ Mapped file pairs:      %-14d │\n", report.Summary.MappedFiles)
+	fmt.Printf("│ Missing Go files:       %-14d │\n", report.Summary.MissingGoFiles)
+	fmt.Println("├─────────────────────────────────────────┤")
+	fmt.Printf("│ Total Rust items:       %-14d │\n", report.Summary.TotalRustItems)
+	fmt.Printf("│ Total Go items:         %-14d │\n", report.Summary.TotalGoItems)
+	fmt.Printf("│ Missing items:          %-14d │\n", report.Summary.MissingItems)
+	fmt.Printf("│ Extra Go items:         %-14d │\n", report.Summary.ExtraItems)
+	fmt.Printf("│ Signature mismatches:   %-14d │\n", report.Summary.SignatureMismatch)
+	fmt.Println("├─────────────────────────────────────────┤")
+	fmt.Printf("│ API Coverage:           %-13.1f%% │\n", report.Summary.CompletionPct)
+	fmt.Printf("│ Signature Match:        %-13.1f%% │\n", report.Summary.SignatureMatchPct)
+	fmt.Println("└─────────────────────────────────────────┘")
+	fmt.Println()
+
+	// Missing Go files
+	var missingFiles []FileComparison
+	for _, comp := range report.Comparisons {
+		if !comp.GoExists {
+			missingFiles = append(missingFiles, comp)
+		}
+	}
+	if len(missingFiles) > 0 {
+		fmt.Println("❌ MISSING GO FILES")
+		fmt.Println(strings.Repeat("─", 60))
+		sort.Slice(missingFiles, func(i, j int) bool {
+			return missingFiles[i].RustFile < missingFiles[j].RustFile
+		})
+		for _, comp := range missingFiles {
+			fmt.Printf("   %s\n", comp.RustFile)
+			fmt.Printf("   └─ expected: %s\n", comp.ExpectedGo)
+			if verbose {
+				for _, m := range comp.Missing {
+					fmt.Printf("      • %s %s\n", m.Kind, m.Name)
+				}
+			}
+		}
+		fmt.Println()
+	}
+
+	// Files with missing items
+	var filesWithMissing []FileComparison
+	for _, comp := range report.Comparisons {
+		if comp.GoExists && len(comp.Missing) > 0 {
+			filesWithMissing = append(filesWithMissing, comp)
+		}
+	}
+	if len(filesWithMissing) > 0 {
+		fmt.Println("⚠️  MISSING ITEMS IN EXISTING FILES")
+		fmt.Println(strings.Repeat("─", 60))
+		sort.Slice(filesWithMissing, func(i, j int) bool {
+			return filesWithMissing[i].RustFile < filesWithMissing[j].RustFile
+		})
+		for _, comp := range filesWithMissing {
+			fmt.Printf("   %s → %s\n", comp.RustFile, comp.ActualGo)
+			for _, m := range comp.Missing {
+				fmt.Printf("   └─ %s %s\n", m.Kind, m.Name)
+				if verbose {
+					fmt.Printf("      %s\n", m.Signature)
+				}
+			}
+		}
+		fmt.Println()
+	}
+
+	// Signature mismatches
+	var filesWithMismatch []FileComparison
+	for _, comp := range report.Comparisons {
+		if len(comp.SignatureDiff) > 0 {
+			filesWithMismatch = append(filesWithMismatch, comp)
+		}
+	}
+	if len(filesWithMismatch) > 0 {
+		fmt.Println("🔧 SIGNATURE MISMATCHES")
+		fmt.Println(strings.Repeat("─", 60))
+		for _, comp := range filesWithMismatch {
+			fmt.Printf("   %s\n", comp.RustFile)
+			for _, diff := range comp.SignatureDiff {
+				fmt.Printf("   └─ %s: %s\n", diff.Name, diff.Difference)
+				if verbose {
+					fmt.Printf("      Rust: %s\n", diff.RustSig)
+					fmt.Printf("      Go:   %s\n", diff.GoSig)
+				}
+			}
+		}
+		fmt.Println()
+	}
+
+	// Extra Go items (if verbose)
+	if verbose {
+		var filesWithExtra []FileComparison
+		for _, comp := range report.Comparisons {
+			if len(comp.Extra) > 0 {
+				filesWithExtra = append(filesWithExtra, comp)
+			}
+		}
+		if len(filesWithExtra) > 0 {
+			fmt.Println("➕ EXTRA GO ITEMS (not in Rust)")
+			fmt.Println(strings.Repeat("─", 60))
+			for _, comp := range filesWithExtra {
+				fmt.Printf("   %s\n", comp.ActualGo)
+				for _, extra := range comp.Extra {
+					fmt.Printf("   └─ + %s\n", extra)
+				}
+			}
+			fmt.Println()
+		}
+	}
+}
