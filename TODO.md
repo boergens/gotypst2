@@ -104,7 +104,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 ## library/math/
 
 - [x] library/math/accent.go
-- [ ] library/math/attach.go
+- [x] library/math/attach.go
 - [ ] library/math/cancel.go
 - [ ] library/math/equation.go
 - [ ] library/math/frac.go
