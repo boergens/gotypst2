@@ -72,6 +72,19 @@ type Component struct {
 	Field0 Ratio
 }
 
-func (r ColorSpace) HueIndex() *uint { panic("unimplemented") }
+func (r ColorSpace) HueIndex() *uint {
+	switch r {
+	case ColorSpaceHsl, ColorSpaceHsv:
+		idx := uint(0)
+		return &idx
+	case ColorSpaceOklch:
+		idx := uint(2)
+		return &idx
+	default:
+		return nil
+	}
+}
 
-func (r WeightedColor) New(color Color, weight float64) WeightedColor { panic("unimplemented") }
+func (r WeightedColor) New(color Color, weight float64) WeightedColor {
+	return WeightedColor{Color: color, Weight: weight}
+}
