@@ -34,7 +34,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [~] library/foundations/plugin.go
 - [~] library/foundations/repr.go
 - [~] library/foundations/scope.go
-- [ ] library/foundations/selector.go
+- [x] library/foundations/selector.go
 - [ ] library/foundations/str.go
 - [ ] library/foundations/styles.go
 - [ ] library/foundations/symbol.go
