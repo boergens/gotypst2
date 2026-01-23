@@ -17,7 +17,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/content/packed.go
 - [x] library/foundations/content/raw.go
 - [x] library/foundations/content/vtable.go
-- [ ] library/foundations/context.go
+- [x] library/foundations/context.go
 - [ ] library/foundations/datetime.go
 - [ ] library/foundations/decimal.go
 - [ ] library/foundations/dict.go

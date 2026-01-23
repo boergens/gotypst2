@@ -15,7 +15,7 @@ Every type you reference — `Engine`, `Spanned`, `Value`, `NativeFuncData`, all
 1. Read your stub file and the corresponding Rust source file. **That's it** — don't read other files.
 2. Implement **ALL** function bodies — replace every `panic("unimplemented")` with equivalent Go logic.
 3. Refine any remaining `interface{}` types where you can determine the correct concrete type from the Rust source.
-4. `gofmt -e` your file, commit, push.
+4. `gofmt -e` your file, mark the TODO item `[x]`, commit, push. **Do this for each file before starting the next one — never batch multiple files into one commit.**
 
 ## Finding the Rust Source
 
