@@ -21,7 +21,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/datetime.go
 - [x] library/foundations/decimal.go
 - [x] library/foundations/dict.go
-- [ ] library/foundations/duration.go
+- [x] library/foundations/duration.go
 - [ ] library/foundations/fields.go
 - [ ] library/foundations/float.go
 - [~] library/foundations/func.go
