@@ -41,7 +41,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/sys.go
 - [x] library/foundations/target.go
 - [x] library/foundations/ty.go
-- [ ] library/foundations/value.go
+- [x] library/foundations/value.go
 - [ ] library/foundations/version.go
 
 ## library/introspection/
