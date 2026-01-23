@@ -42,7 +42,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/target.go
 - [x] library/foundations/ty.go
 - [x] library/foundations/value.go
-- [ ] library/foundations/version.go
+- [x] library/foundations/version.go
 
 ## library/introspection/
 
