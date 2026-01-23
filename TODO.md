@@ -61,7 +61,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 ## library/layout/
 
 - [x] library/layout/abs.go
-- [ ] library/layout/align.go
+- [x] library/layout/align.go
 - [ ] library/layout/angle.go
 - [ ] library/layout/axes.go
 - [ ] library/layout/columns.go
