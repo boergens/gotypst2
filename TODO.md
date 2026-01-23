@@ -164,15 +164,16 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 ## library/visualize/
 
-- [ ] library/visualize/color.go
-- [ ] library/visualize/curve.go
-- [ ] library/visualize/gradient.go
-- [ ] library/visualize/image/pdf.go
-- [ ] library/visualize/image/raster.go
-- [ ] library/visualize/image/svg.go
-- [ ] library/visualize/line.go
-- [ ] library/visualize/paint.go
-- [ ] library/visualize/polygon.go
-- [ ] library/visualize/shape.go
-- [ ] library/visualize/stroke.go
-- [ ] library/visualize/tiling.go
+- [x] library/visualize/color.go
+- [x] library/visualize/curve.go
+- [x] library/visualize/gradient.go
+- [x] library/visualize/image.go
+- [x] library/visualize/image/pdf.go
+- [x] library/visualize/image/raster.go
+- [x] library/visualize/image/svg.go
+- [x] library/visualize/line.go
+- [x] library/visualize/paint.go
+- [x] library/visualize/polygon.go
+- [x] library/visualize/shape.go
+- [x] library/visualize/stroke.go
+- [x] library/visualize/tiling.go
