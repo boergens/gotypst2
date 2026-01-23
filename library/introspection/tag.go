@@ -25,8 +25,17 @@ type TagElem struct {
 	Tag Tag
 }
 
-func (r TagElem) New(tag Tag) TagElem { panic("unimplemented") }
+func (r TagElem) New(tag Tag) TagElem {
+	return TagElem{Tag: tag}
+}
 
-func (r TagElem) Packed(tag Tag) Content { panic("unimplemented") }
+func (r TagElem) Packed(tag Tag) Content {
+	elem := TagElem{Tag: tag}
+	content := elem.Pack()
+	content.MarkPrepared()
+	return content
+}
 
-func (r TagFlags) Any() bool { panic("unimplemented") }
+func (r TagFlags) Any() bool {
+	return r.Introspectable || r.Tagged
+}
