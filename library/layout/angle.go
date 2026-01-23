@@ -117,11 +117,11 @@ func (r Angle) Quadrant() Quadrant {
 	val := norm.Field0.Value
 	halfPi := math.Pi / 2.0
 	switch {
-	case val < halfPi:
+	case val <= halfPi:
 		return QuadrantFirst
-	case val < math.Pi:
+	case val <= math.Pi:
 		return QuadrantSecond
-	case val < 3.0*halfPi:
+	case val <= 3.0*halfPi:
 		return QuadrantThird
 	default:
 		return QuadrantFourth
@@ -150,9 +150,6 @@ func (r Angle) IsFinite() bool {
 
 func (r Angle) Repr() string {
 	deg := r.Field0.Value * 180.0 / math.Pi
-	if deg == math.Trunc(deg) {
-		return fmt.Sprintf("%gdeg", deg)
-	}
 	return fmt.Sprintf("%gdeg", deg)
 }
 
