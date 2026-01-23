@@ -19,7 +19,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/content/vtable.go
 - [x] library/foundations/context.go
 - [x] library/foundations/datetime.go
-- [ ] library/foundations/decimal.go
+- [x] library/foundations/decimal.go
 - [ ] library/foundations/dict.go
 - [ ] library/foundations/duration.go
 - [ ] library/foundations/fields.go
