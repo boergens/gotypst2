@@ -36,13 +36,16 @@ You may ONLY modify the single stub file assigned to you. Do not touch any other
 The function names, method receivers, exported type names, parameter types, and return types are already correct. Do not rename them. You may:
 - Replace `interface{}` with a concrete type if you can determine the correct one from the Rust source
 - Add unexported helper functions/types within the same file
-- Adjust value vs pointer receivers if needed for mutability
+- Add unexported methods to variant structs (e.g., helper methods that don't need to be exported)
 
 You may NOT:
 - Rename exported functions, methods, types, or constants
 - Remove exported items
 - Change parameter or return types that are already concrete (not `interface{}`)
 - Add new exported items that weren't in the stub
+- Change the interface/struct nature of a type (e.g., don't convert a `type Value interface` to a struct)
+- Add methods directly on interface types (add them on variant structs or as free functions instead)
+- Change pointer vs value receivers (these are already set correctly based on `&mut self`)
 
 ### DO NOT run project-wide or module-wide commands
 
@@ -75,14 +78,140 @@ If you need a new dependency, stop and ask the user.
 
 Your job is implementation only. Tests will be handled separately.
 
+## Generated Type Patterns
+
+The stub generator produces specific Go patterns for different Rust type categories. Understanding these is essential for correct implementation.
+
+### Data-Carrying Enums (interface + variant structs)
+
+Rust enums with data become a Go interface with a private marker method, plus a struct per variant:
+
+```rust
+// Rust:
+pub enum Value {
+    None,
+    Int(i64),
+    Str(EcoString),
+}
+```
+
+```go
+// Generated Go:
+type Value interface { isValue() }
+
+type ValueNone struct{}
+type ValueInt struct { V int64 }
+type ValueStr struct { V string }
+
+func (ValueNone) isValue() {}
+func (ValueInt) isValue() {}
+func (ValueStr) isValue() {}
+```
+
+**Variant field naming:**
+- Tuple variants with 1 field: `V`
+- Tuple variants with N fields: `V0`, `V1`, `V2`, ...
+- Struct variants: original field names PascalCased
+
+**Important:** Methods are NOT generated on the interface type itself. If the Rust source has methods on the enum, they should be implemented as either:
+- Functions that accept the interface: `func ValueRepr(v Value) string`
+- Methods on each variant struct individually (if behavior differs per variant)
+- A type switch inside a helper
+
+**Matching on variants** uses type switches:
+```go
+// Rust: match value { Value::Int(n) => ..., Value::Str(s) => ... }
+// Go:
+switch v := value.(type) {
+case ValueInt:
+    // use v.V
+case ValueStr:
+    // use v.V
+}
+```
+
+### All-Unit Enums (iota constants)
+
+Rust enums with no data become `int` types with iota constants:
+
+```rust
+// Rust:
+pub enum Dir { LTR, RTL, TTB, BTT }
+```
+
+```go
+// Generated Go:
+type Dir int
+
+const (
+    DirLTR Dir = iota
+    DirRTL
+    DirTTB
+    DirBTT
+)
+```
+
+These CAN have methods directly on them (value receiver).
+
+### Traits (interfaces with methods)
+
+Rust traits become Go interfaces with the trait's method signatures:
+
+```rust
+// Rust:
+pub trait DeprecationSink {
+    fn emit(&self, message: &str, until: Option<&str>);
+}
+```
+
+```go
+// Generated Go:
+type DeprecationSink interface {
+    Emit(message string, until *string)
+}
+```
+
+### Result Aliases
+
+`StrResult<T>`, `SourceResult<T>`, `HintedStrResult<T>`, `FileResult<T>`, `PackageResult<T>`, and `LoadResult<T>` are all Rust type aliases for `Result<T, SomeError>`. They expand to Go multi-return `(T, error)`:
+
+```rust
+// Rust:
+fn cast(&self) -> StrResult<Value> { ... }
+```
+
+```go
+// Generated Go:
+func (r Foo) Cast() (Value, error) { panic("unimplemented") }
+```
+
+These Result alias types are NOT emitted as Go types — they exist only as return type expansion rules. When implementing, use standard Go error returns.
+
+### Pointer Receivers (&mut self)
+
+Rust methods taking `&mut self` generate pointer receivers in Go:
+
+```rust
+// Rust:
+fn hint(&mut self, hint: impl Into<EcoString>) { ... }
+```
+
+```go
+// Generated Go:
+func (r *SourceDiagnostic) Hint(hint ImplInto) {}
+```
+
+Value receivers (`r Type`) correspond to `&self` or `self` in Rust.
+
 ## Handling Rust Patterns
 
 The stub signatures already translate most Rust types to Go (`Option<T>` → `*T`, `Vec<T>` → `[]T`, `Result<T,E>` → `(T, error)`, etc.). When implementing bodies, use these patterns:
 
 | Rust | Go equivalent |
 |------|---------------|
-| `enum` with variants | Interface with variant structs, or iota constants for simple enums |
-| `match` | `switch` statement |
+| `enum` with data variants | Interface + variant structs (see above) |
+| `enum` with unit variants only | `type X int` + iota constants (see above) |
+| `match` on enum | `switch v := x.(type)` for data enums, `switch x` for unit enums |
 | `unwrap()` / `expect()` | Check error, panic if unrecoverable |
 | `clone()` | Copy the value (Go copies by value for structs) |
 | `?` operator | `if err != nil { return ..., err }` |
@@ -90,10 +219,20 @@ The stub signatures already translate most Rust types to Go (`Option<T>` → `*T
 | `impl Trait for Type` | Type satisfies interface (no explicit declaration needed) |
 | Closures `\|x\| expr` | `func(x T) R { return expr }` |
 | `Arc::new(x)` | Just `x` (shared ownership isn't needed in most Go translations) |
+| `StrResult<T>` / `SourceResult<T>` | `(T, error)` multi-return |
+| `Self` in enum methods | The interface type (construct variant structs as return values) |
 
 ## When You're Stuck
 
 If a function depends heavily on types/interfaces from other files that are still stubs, implement what you can and leave `panic("unimplemented")` for functions that are impossible without the dependency. Note which functions are blocked and why.
+
+**Common patterns that may trip you up:**
+
+- **Rust has `impl Value { fn ty(&self) -> Type }` but Go has no methods on `Value` (an interface):** This is intentional. Implement it as a free function `func ValueTy(v Value) Type` or use a type switch inside the function if behavior differs per variant. The stub generator already handles this — if a method isn't generated, it's because the receiver is an interface type.
+
+- **`Self` type in variant struct fields:** Some struct variants reference `Self` (e.g., `SelectorOr { V []Self }`). This means the interface type (e.g., `[]Selector`). The `Self` in generated stubs is a placeholder — replace it with the correct interface type when implementing.
+
+- **Enum constructors:** Rust's `Value::Int(42)` becomes `ValueInt{V: 42}` in Go. Construct variant structs directly.
 
 If anything is unclear, just ask the user. We'll be around to answer questions.
 
