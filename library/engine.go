@@ -30,6 +30,15 @@ type Sink struct {
 // sinkMaxValues is the maximum number of traced values.
 const sinkMaxValues = 10
 
+// Maximum nesting depths for various recursive operations.
+// They differ so that show rule errors take precedence over layout/call errors.
+const (
+	routeMaxShowRuleDepth = 64
+	routeMaxLayoutDepth   = 72
+	routeMaxHTMLDepth     = 72
+	routeMaxCallDepth     = 80
+)
+
 type Route struct {
 	Outer *Tracked
 	ID    *FileId
