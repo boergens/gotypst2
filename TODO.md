@@ -84,7 +84,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/layout/ratio.go
 - [x] library/layout/rect.go
 - [x] library/layout/regions.go
-- [ ] library/layout/rel.go
+- [x] library/layout/rel.go
 - [ ] library/layout/repeat.go
 - [ ] library/layout/sides.go
 - [ ] library/layout/size.go
