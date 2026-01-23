@@ -67,62 +67,80 @@ func (SizingFr) isSizing() {}
 
 type PackedInline struct{}
 
-func (r BlockElem) New() BlockElem { panic("unimplemented") }
+func (r BlockElem) New() BlockElem { return BlockElem{} }
 
-func (r *BlockElem) WithWidth(width Smart) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithWidth(width Smart) BlockElem { return *r }
 
-func (r *BlockElem) WithHeight(height Sizing) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithHeight(height Sizing) BlockElem { return *r }
 
-func (r *BlockElem) WithBreakable(breakable bool) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithBreakable(breakable bool) BlockElem { return *r }
 
-func (r *BlockElem) WithFill(fill *Paint) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithFill(fill *Paint) BlockElem { return *r }
 
-func (r *BlockElem) WithStroke(stroke Sides) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithStroke(stroke Sides) BlockElem { return *r }
 
-func (r *BlockElem) WithRadius(radius Corners) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithRadius(radius Corners) BlockElem { return *r }
 
-func (r *BlockElem) WithInset(inset Sides) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithInset(inset Sides) BlockElem { return *r }
 
-func (r *BlockElem) WithOutset(outset Sides) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithOutset(outset Sides) BlockElem { return *r }
 
-func (r *BlockElem) WithAbove(above Smart) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithAbove(above Smart) BlockElem { return *r }
 
-func (r *BlockElem) WithBelow(below Smart) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithBelow(below Smart) BlockElem { return *r }
 
-func (r *BlockElem) WithClip(clip bool) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithClip(clip bool) BlockElem { return *r }
 
-func (r *BlockElem) WithSticky(sticky bool) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithSticky(sticky bool) BlockElem { return *r }
 
-func (r *BlockElem) WithBody(body *BlockBody) BlockElem { panic("unimplemented") }
+func (r *BlockElem) WithBody(body *BlockBody) BlockElem { return *r }
 
-func (r BlockElem) SingleLayouter(captured Packed, f interface{}) BlockElem { panic("unimplemented") }
+func (r BlockElem) SingleLayouter(captured Packed, f interface{}) BlockElem {
+	elem := BlockElem{}.New()
+	result := (&elem).WithBreakable(false)
+	callback := BlockSingleCallback{}.New(captured, f)
+	body := BlockBody(BlockBodySingleLayouter{V: callback})
+	return (&result).WithBody(&body)
+}
 
-func (r BlockElem) MultiLayouter(captured Packed, f interface{}) BlockElem { panic("unimplemented") }
+func (r BlockElem) MultiLayouter(captured Packed, f interface{}) BlockElem {
+	elem := BlockElem{}.New()
+	callback := BlockMultiCallback{}.New(captured, f)
+	body := BlockBody(BlockBodyMultiLayouter{V: callback})
+	return (&elem).WithBody(&body)
+}
 
-func (r BoxElem) New() BoxElem { panic("unimplemented") }
+func (r BoxElem) New() BoxElem { return BoxElem{} }
 
-func (r *BoxElem) WithWidth(width Sizing) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithWidth(width Sizing) BoxElem { return *r }
 
-func (r *BoxElem) WithHeight(height Smart) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithHeight(height Smart) BoxElem { return *r }
 
-func (r *BoxElem) WithBaseline(baseline Rel) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithBaseline(baseline Rel) BoxElem { return *r }
 
-func (r *BoxElem) WithFill(fill *Paint) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithFill(fill *Paint) BoxElem { return *r }
 
-func (r *BoxElem) WithStroke(stroke Sides) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithStroke(stroke Sides) BoxElem { return *r }
 
-func (r *BoxElem) WithRadius(radius Corners) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithRadius(radius Corners) BoxElem { return *r }
 
-func (r *BoxElem) WithInset(inset Sides) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithInset(inset Sides) BoxElem { return *r }
 
-func (r *BoxElem) WithOutset(outset Sides) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithOutset(outset Sides) BoxElem { return *r }
 
-func (r *BoxElem) WithClip(clip bool) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithClip(clip bool) BoxElem { return *r }
 
-func (r *BoxElem) WithBody(body *Content) BoxElem { panic("unimplemented") }
+func (r *BoxElem) WithBody(body *Content) BoxElem { return *r }
 
-func (r InlineElem) New(body InlineCallback) InlineElem { panic("unimplemented") }
+func (r InlineElem) New(body InlineCallback) InlineElem {
+	return InlineElem{Body: body}
+}
 
-func (r InlineElem) Layouter(captured Packed, callback interface{}) InlineElem { panic("unimplemented") }
+func (r InlineElem) Layouter(captured Packed, callback interface{}) InlineElem {
+	cb := InlineCallback{}.New(captured, callback)
+	return InlineElem{}.New(cb)
+}
 
-func (r PackedInline) Layout(engine Engine, locator Locator, styles StyleChain, region Size) ([]InlineItem, error) { panic("unimplemented") }
+func (r PackedInline) Layout(engine Engine, locator Locator, styles StyleChain, region Size) ([]InlineItem, error) {
+	return nil, nil
+}
