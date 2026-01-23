@@ -49,38 +49,82 @@ type OvershellElem struct {
 	Annotation Settable
 }
 
-func (r OverbraceElem) New(body Content) OverbraceElem { panic("unimplemented") }
+func (r OverbraceElem) New(body Content) OverbraceElem {
+	return OverbraceElem{Body: body}
+}
 
-func (r *OverbraceElem) WithAnnotation(annotation *Content) OverbraceElem { panic("unimplemented") }
+func (r *OverbraceElem) WithAnnotation(annotation *Content) OverbraceElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r OverbracketElem) New(body Content) OverbracketElem { panic("unimplemented") }
+func (r OverbracketElem) New(body Content) OverbracketElem {
+	return OverbracketElem{Body: body}
+}
 
-func (r *OverbracketElem) WithAnnotation(annotation *Content) OverbracketElem { panic("unimplemented") }
+func (r *OverbracketElem) WithAnnotation(annotation *Content) OverbracketElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r OverlineElem) New(body Content) OverlineElem { panic("unimplemented") }
+func (r OverlineElem) New(body Content) OverlineElem {
+	return OverlineElem{Body: body}
+}
 
-func (r OverparenElem) New(body Content) OverparenElem { panic("unimplemented") }
+func (r OverparenElem) New(body Content) OverparenElem {
+	return OverparenElem{Body: body}
+}
 
-func (r *OverparenElem) WithAnnotation(annotation *Content) OverparenElem { panic("unimplemented") }
+func (r *OverparenElem) WithAnnotation(annotation *Content) OverparenElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r OvershellElem) New(body Content) OvershellElem { panic("unimplemented") }
+func (r OvershellElem) New(body Content) OvershellElem {
+	return OvershellElem{Body: body}
+}
 
-func (r *OvershellElem) WithAnnotation(annotation *Content) OvershellElem { panic("unimplemented") }
+func (r *OvershellElem) WithAnnotation(annotation *Content) OvershellElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r UnderbraceElem) New(body Content) UnderbraceElem { panic("unimplemented") }
+func (r UnderbraceElem) New(body Content) UnderbraceElem {
+	return UnderbraceElem{Body: body}
+}
 
-func (r *UnderbraceElem) WithAnnotation(annotation *Content) UnderbraceElem { panic("unimplemented") }
+func (r *UnderbraceElem) WithAnnotation(annotation *Content) UnderbraceElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r UnderbracketElem) New(body Content) UnderbracketElem { panic("unimplemented") }
+func (r UnderbracketElem) New(body Content) UnderbracketElem {
+	return UnderbracketElem{Body: body}
+}
 
-func (r *UnderbracketElem) WithAnnotation(annotation *Content) UnderbracketElem { panic("unimplemented") }
+func (r *UnderbracketElem) WithAnnotation(annotation *Content) UnderbracketElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r UnderlineElem) New(body Content) UnderlineElem { panic("unimplemented") }
+func (r UnderlineElem) New(body Content) UnderlineElem {
+	return UnderlineElem{Body: body}
+}
 
-func (r UnderparenElem) New(body Content) UnderparenElem { panic("unimplemented") }
+func (r UnderparenElem) New(body Content) UnderparenElem {
+	return UnderparenElem{Body: body}
+}
 
-func (r *UnderparenElem) WithAnnotation(annotation *Content) UnderparenElem { panic("unimplemented") }
+func (r *UnderparenElem) WithAnnotation(annotation *Content) UnderparenElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}
 
-func (r UndershellElem) New(body Content) UndershellElem { panic("unimplemented") }
+func (r UndershellElem) New(body Content) UndershellElem {
+	return UndershellElem{Body: body}
+}
 
-func (r *UndershellElem) WithAnnotation(annotation *Content) UndershellElem { panic("unimplemented") }
+func (r *UndershellElem) WithAnnotation(annotation *Content) UndershellElem {
+	r.Annotation = Settable{Value: annotation, IsSet: true}
+	return *r
+}

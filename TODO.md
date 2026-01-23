@@ -115,7 +115,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/math/op.go
 - [x] library/math/root.go
 - [x] library/math/style.go
-- [ ] library/math/underover.go
+- [x] library/math/underover.go
 
 ## library/model/
 
