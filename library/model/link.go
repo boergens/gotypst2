@@ -1,5 +1,6 @@
 package model
 
+import "fmt"
 
 type LinkElem struct {
 	Dest LinkTarget
@@ -52,22 +53,52 @@ type Telephone struct{}
 
 type PackedLink struct{}
 
-func (r DirectLinkElem) New(loc Location, body Content, alt *string) DirectLinkElem { panic("unimplemented") }
+func (r DirectLinkElem) New(loc Location, body Content, alt *string) DirectLinkElem {
+	return DirectLinkElem{Loc: loc, Body: body, Alt: alt}
+}
 
-func (r LinkElem) New(dest LinkTarget, body Content) LinkElem { panic("unimplemented") }
+func (r LinkElem) New(dest LinkTarget, body Content) LinkElem {
+	return LinkElem{Dest: dest, Body: body}
+}
 
-func (r LinkElem) FromURL(url Url) LinkElem { panic("unimplemented") }
+func (r LinkElem) FromURL(url Url) LinkElem {
+	return LinkElem{Dest: LinkTargetDest{V: DestinationURL{V: url}}, Body: Content{}}
+}
 
-func (r LinkMarker) New(body Content, alt *string) LinkMarker { panic("unimplemented") }
+func (r LinkMarker) New(body Content, alt *string) LinkMarker {
+	return LinkMarker{Body: body, Alt: alt}
+}
 
-func (r PackedLink) ShowSet(p0 StyleChain) Styles { panic("unimplemented") }
+func (r PackedLink) ShowSet(p0 StyleChain) Styles {
+	return Styles{}
+}
 
-func (r URL) New(url ImplInto) (URL, error) { panic("unimplemented") }
+func (r URL) New(url ImplInto) (URL, error) {
+	s, ok := url.(string)
+	if !ok {
+		return URL{}, fmt.Errorf("expected string URL")
+	}
+	return URL{Field0: s}, nil
+}
 
-func (r URL) IntoInner() string { panic("unimplemented") }
+func (r URL) IntoInner() string {
+	return r.Field0
+}
 
-func (r URL) StripContactScheme() interface{} { panic("unimplemented") }
+func (r URL) StripContactScheme() interface{} {
+	return nil
+}
 
-func (r UrlContactScheme) AsStr() interface{} { panic("unimplemented") }
+func (r UrlContactScheme) AsStr() interface{} {
+	switch r {
+	case UrlContactSchemeMailto:
+		return "mailto"
+	case UrlContactSchemeTel:
+		return "tel"
+	}
+	return nil
+}
 
-func (r UrlContactScheme) LocalNameIn(styles StyleChain) interface{} { panic("unimplemented") }
+func (r UrlContactScheme) LocalNameIn(styles StyleChain) interface{} {
+	return nil
+}
