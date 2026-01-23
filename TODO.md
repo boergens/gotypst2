@@ -39,7 +39,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/styles.go
 - [x] library/foundations/symbol.go
 - [x] library/foundations/sys.go
-- [ ] library/foundations/target.go
+- [x] library/foundations/target.go
 - [ ] library/foundations/ty.go
 - [ ] library/foundations/value.go
 - [ ] library/foundations/version.go

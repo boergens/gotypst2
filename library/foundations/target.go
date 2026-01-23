@@ -1,6 +1,5 @@
 package foundations
 
-
 type Target int
 
 const (
@@ -12,12 +11,32 @@ type TargetElem struct {
 	Target Settable
 }
 
-func NewTarget(context Tracked) (Target, error) { panic("unimplemented") }
+func NewTarget(context Tracked) (Target, error) {
+	styles, err := context.Styles()
+	if err != nil {
+		return TargetPaged, err
+	}
+	t := styles.Get(TargetElemTargetField{})
+	if target, ok := t.(Target); ok {
+		return target, nil
+	}
+	return TargetPaged, nil
+}
 
-func (r Target) IsHTML() bool { panic("unimplemented") }
+func (r Target) IsHTML() bool {
+	return r == TargetHTML
+}
 
-func (r Target) Data() NativeFuncData { panic("unimplemented") }
+func (r Target) Data() NativeFuncData {
+	return NativeFuncData{}
+}
 
-func (r TargetElem) New() TargetElem { panic("unimplemented") }
+func (r TargetElem) New() TargetElem {
+	return TargetElem{}
+}
 
-func (r *TargetElem) WithTarget(target Target) TargetElem { panic("unimplemented") }
+func (r *TargetElem) WithTarget(target Target) TargetElem {
+	result := *r
+	result.Target = Settable(target)
+	return result
+}
