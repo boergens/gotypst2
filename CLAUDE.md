@@ -12,6 +12,13 @@ Every type you reference — `Engine`, `Spanned`, `Value`, `NativeFuncData`, all
 
 ### Workflow
 
+**FIRST THING YOU DO — before reading any file, before anything else:**
+```bash
+bd update <your-bead-id> --status=in_progress
+```
+**This is not optional. Do it immediately. Do not read the stub file first. Do not read the Rust source first. Set the bead to in_progress FIRST.**
+
+Then:
 1. Read your stub file and the corresponding Rust source file. **That's it** — don't read other files.
 2. Implement **ALL** function bodies — replace every `panic("unimplemented")` with equivalent Go logic.
 3. Refine any remaining `interface{}` types where you can determine the correct concrete type from the Rust source.
