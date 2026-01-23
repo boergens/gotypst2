@@ -29,7 +29,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/label.go
 - [x] library/foundations/module.go
 - [x] library/foundations/none.go
-- [ ] library/foundations/ops.go
+- [x] library/foundations/ops.go
 - [ ] library/foundations/path.go
 - [~] library/foundations/plugin.go
 - [~] library/foundations/repr.go
