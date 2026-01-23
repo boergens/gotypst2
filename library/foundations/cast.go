@@ -44,6 +44,10 @@ type Derived struct {
 	Derived interface{}
 }
 
-func (r Derived) New(source interface{}, derived interface{}) Derived { panic("unimplemented") }
+func (r Derived) New(source interface{}, derived interface{}) Derived {
+	return Derived{Source: source, Derived: derived}
+}
 
-func (r T) IntoResult(p0 Span) (Value, error) { panic("unimplemented") }
+func (r T) IntoResult(p0 Span) (Value, error) {
+	return r.IntoValue(), nil
+}
