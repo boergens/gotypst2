@@ -1,8 +1,11 @@
 package introspection
 
-
 type Here struct{}
 
-func NewHere(context Tracked) (Location, error) { panic("unimplemented") }
+func NewHere(context Tracked) (Location, error) {
+	return context.Location()
+}
 
-func (r Here) Data() NativeFuncData { panic("unimplemented") }
+func (r Here) Data() NativeFuncData {
+	return NativeFuncData{}
+}

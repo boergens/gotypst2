@@ -48,7 +48,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 - [x] library/introspection/convergence.go
 - [x] library/introspection/counter.go
-- [ ] library/introspection/here.go
+- [x] library/introspection/here.go
 - [ ] library/introspection/introspector.go
 - [ ] library/introspection/locate.go
 - [ ] library/introspection/location.go
