@@ -25,8 +25,8 @@ tools/rustapi/target/
 .DS_Store
 Thumbs.db
 
-# Reference implementation (separate repo)
-typst-reference/
+# Reference implementation build artifacts
+typst-reference/target/
 
 # Gas Town (added by gt)
 .runtime/
