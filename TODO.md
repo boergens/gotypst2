@@ -146,21 +146,21 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 ## library/text/
 
-- [ ] library/text/case.go
-- [ ] library/text/deco.go
-- [ ] library/text/font/book.go
-- [ ] library/text/font/color.go
-- [ ] library/text/font/exceptions.go
-- [ ] library/text/font/variant.go
-- [ ] library/text/item.go
-- [ ] library/text/lang.go
-- [ ] library/text/linebreak.go
-- [ ] library/text/lorem.go
-- [ ] library/text/raw.go
-- [ ] library/text/shift.go
-- [ ] library/text/smallcaps.go
-- [ ] library/text/smartquote.go
-- [ ] library/text/space.go
+- [x] library/text/case.go
+- [x] library/text/deco.go
+- [x] library/text/font/book.go
+- [x] library/text/font/color.go
+- [x] library/text/font/exceptions.go
+- [x] library/text/font/variant.go
+- [x] library/text/item.go
+- [x] library/text/lang.go
+- [x] library/text/linebreak.go
+- [x] library/text/lorem.go
+- [x] library/text/raw.go
+- [x] library/text/shift.go
+- [x] library/text/smallcaps.go
+- [x] library/text/smartquote.go
+- [x] library/text/space.go
 
 ## library/visualize/
 
