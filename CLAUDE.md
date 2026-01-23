@@ -29,6 +29,8 @@ The Rust reference is at `typst-reference/crates/typst-library/src/`. The mappin
 
 Replace `.go` with `.rs` and `library/` with `typst-reference/crates/typst-library/src/`.
 
+**The reference directory contains only `.rs` (Rust) files — never look for `.go` files there.**
+
 ## Rules
 
 ### ONLY modify the single stub file assigned to you
