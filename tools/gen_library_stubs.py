@@ -721,10 +721,75 @@ def flatten_items(items: list, rust_file: str) -> list:
 
 def get_package_name(go_path: str) -> str:
     """Get Go package name from file path."""
-    dir_path = os.path.dirname(go_path)
-    if not dir_path or dir_path == "library":
-        return "library"
-    return os.path.basename(dir_path)
+    # In flat mode, everything is in the library package.
+    return "library"
+
+
+def compute_prefix(go_path: str) -> str:
+    """Compute a PascalCase prefix from the Go file path relative to library/.
+
+    E.g., "library/layout/grid.go" -> "LayoutGrid"
+          "library/layout/grid/resolve.go" -> "LayoutGridResolve"
+          "library/foundations/args.go" -> "FoundationsArgs"
+          "library/diag.go" -> ""  (root files get no prefix)
+    """
+    # Strip "library/" prefix and ".go" suffix
+    rel = go_path
+    if rel.startswith("library/"):
+        rel = rel[len("library/"):]
+    rel = rel.removesuffix(".go")
+
+    # Root-level files (no directory component) get no prefix
+    if "/" not in rel:
+        return ""
+
+    # Use full path (dir + file stem) as prefix segments
+    parts = rel.split("/")
+    prefix = "".join(snake_to_pascal(p) for p in parts)
+    return prefix
+
+
+def apply_prefix(go_name: str, prefix: str) -> str:
+    """Apply a path-based prefix to a Go name, stripping redundancy.
+
+    Checks all suffix combinations of the prefix segments (from longest
+    to shortest) and strips the matching prefix from the name. E.g.:
+      prefix="LayoutGrid", name="GridHeader" -> "LayoutGridHeader"
+      prefix="LayoutGrid", name="TrackSizings" -> "LayoutGridTrackSizings"
+      prefix="LayoutGridResolve", name="Header" -> "LayoutGridResolveHeader"
+      prefix="TextFontBook", name="FontBook" -> "TextFontBook"
+    """
+    if not prefix:
+        return go_name
+
+    # Split prefix into PascalCase segments
+    segments = re.findall(r'[A-Z][a-z0-9]*|[A-Z]+(?=[A-Z][a-z]|$)', prefix)
+
+    # Check suffixes from longest to shortest (more specific match first)
+    for i in range(len(segments)):
+        suffix = "".join(segments[i:])
+        if go_name.startswith(suffix):
+            go_name = go_name[len(suffix):]
+            break
+
+    return prefix + go_name
+
+
+def flatten_go_path(go_path: str) -> str:
+    """Convert a sub-package Go path to a flat library/ path.
+
+    E.g., "library/foundations/args.go" -> "library/foundations_args.go"
+          "library/layout/grid/resolve.go" -> "library/layout_grid_resolve.go"
+          "library/diag.go" -> "library/diag.go" (unchanged)
+    """
+    if not go_path.startswith("library/"):
+        return go_path
+    rel = go_path[len("library/"):]
+    if "/" not in rel:
+        return go_path  # Already flat
+    # Replace / with _ in the path
+    flat_name = rel.replace("/", "_")
+    return "library/" + flat_name
 
 
 
@@ -735,7 +800,7 @@ def field_name_to_go(name: str) -> str:
     return snake_to_pascal(name)
 
 
-def collect_file_items(items: list):
+def collect_file_items(items: list, prefix: str = ""):
     """Pre-process items from a file into categorized Go items.
 
     Returns (type_names, func_names, method_keys, receiver_types) where:
@@ -752,7 +817,7 @@ def collect_file_items(items: list):
     for item in items:
         kind = item["kind"]
         name = item["name"]
-        go_name = snake_to_pascal(name)
+        go_name = apply_prefix(snake_to_pascal(name), prefix)
 
         if not is_valid_go_ident(go_name):
             continue
@@ -761,7 +826,7 @@ def collect_file_items(items: list):
             type_names.add(go_name)
         elif kind == "fn":
             if item.get("self_type"):
-                recv = normalize_rust_type(item["self_type"])
+                recv = apply_prefix(normalize_rust_type(item["self_type"]), prefix)
                 if is_valid_go_ident(recv):
                     method_keys.add((recv, go_name))
                     receiver_types.add(recv)
@@ -775,7 +840,8 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                      pkg_methods: set, pkg_all_names: set,
                      pkg_type_owners: dict = None,
                      pkg_funcs: set = None,
-                     pkg_interface_types: set = None) -> str:
+                     pkg_interface_types: set = None,
+                     prefix: str = "") -> str:
     """Generate Go stub file content.
 
     pkg_emitted_types: types already declared in other files (modified in-place)
@@ -784,6 +850,7 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
     pkg_type_owners: type_name -> owning go_path (where to declare types)
     pkg_funcs: all function names already emitted in the package (modified in-place)
     pkg_interface_types: types declared as traits/interfaces (can't have methods)
+    prefix: PascalCase prefix to prepend to all exported names
     """
     if pkg_type_owners is None:
         pkg_type_owners = {}
@@ -805,28 +872,32 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
     for item in items:
         kind = item["kind"]
         name = item["name"]
-        go_name = snake_to_pascal(name)
+        base_go_name = snake_to_pascal(name)
 
-        if not is_valid_go_ident(go_name):
+        if not is_valid_go_ident(base_go_name):
             continue
 
         if kind == "struct":
+            go_name = apply_prefix(base_go_name, prefix)
             if go_name not in file_types:
                 file_types.add(go_name)
                 fields = item.get("fields", [])
                 type_items.append(("struct", go_name, fields))
 
         elif kind == "enum":
+            go_name = apply_prefix(base_go_name, prefix)
             if go_name not in file_types:
                 file_types.add(go_name)
                 type_items.append(("enum", go_name, item.get("variants", [])))
 
         elif kind == "trait":
+            go_name = apply_prefix(base_go_name, prefix)
             if go_name not in file_types:
                 file_types.add(go_name)
                 type_items.append(("trait", go_name, item.get("methods", [])))
 
         elif kind == "type":
+            go_name = apply_prefix(base_go_name, prefix)
             if go_name not in file_types:
                 # Skip Result alias type declarations (they only exist as return type expansion rules)
                 if name in RESULT_ALIASES:
@@ -836,9 +907,11 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
 
         elif kind == "fn":
             if item.get("self_type"):
-                recv = normalize_rust_type(item["self_type"])
+                recv = apply_prefix(normalize_rust_type(item["self_type"]), prefix)
                 if not is_valid_go_ident(recv):
                     continue
+                # Method names are NOT prefixed (scoped to receiver)
+                go_name = base_go_name
                 params = item.get("params", [])
                 non_self_params = [p for p in params if not p.get("is_self")]
                 return_type = item.get("return_type", "")
@@ -848,6 +921,8 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                     pkg_methods.add(key)
                     method_items.append((recv, go_name, non_self_params, return_type, self_type, params))
             else:
+                # Free functions ARE prefixed
+                go_name = apply_prefix(base_go_name, prefix)
                 params = item.get("params", [])
                 non_self_params = [p for p in params if not p.get("is_self")]
                 return_type = item.get("return_type", "")
@@ -855,6 +930,7 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                 func_items.append((go_name, non_self_params, return_type, self_type))
 
         elif kind in ("const", "static"):
+            go_name = apply_prefix(base_go_name, prefix)
             var_items.append(go_name)
 
     # Only declare types that aren't already declared elsewhere in the package
@@ -992,6 +1068,9 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                     lines.append("")
                     for v in variants:
                         vname = tname + snake_to_pascal(v["name"])
+                        # Fix collision: if variant name matches another declared type
+                        if vname in file_types or vname in pkg_emitted_types:
+                            vname = vname + "Val"
                         vkind = v.get("kind", "unit")
                         fields = v.get("fields", [])
                         if vkind == "unit" or not fields:
@@ -1025,6 +1104,8 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                     # Emit marker method implementations
                     for v in variants:
                         vname = tname + snake_to_pascal(v["name"])
+                        if vname in file_types or vname in pkg_emitted_types:
+                            vname = vname + "Val"
                         lines.append(f"func ({vname}) {marker}() {{}}")
                 lines.append("")
             elif ttype == "trait":
@@ -1110,77 +1191,70 @@ def main():
 
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    # Group comparisons by package directory
-    pkg_comparisons = defaultdict(list)
+    # All files go into a single flat "library" package.
+    # Compute prefix and flat path for each file.
+    pkg_all_types = set()
+    pkg_type_owners = {}
+    pkg_interface_types = set()
+    pkg_file_items = []  # (flat_go_path, original_go_path, rust_file, flat_items, prefix)
+
     for comp in data["Comparisons"]:
         go_path = comp["ExpectedGo"]
-        pkg_dir = os.path.dirname(go_path) or "library"
-        pkg_comparisons[pkg_dir].append(comp)
+        rust_file = comp["RustFile"]
+        rust_items = comp.get("RustItems", [])
+        if not rust_items:
+            continue
+        flat_items = flatten_items(rust_items, rust_file)
+        if not flat_items:
+            continue
 
+        prefix = compute_prefix(go_path)
+        flat_path = flatten_go_path(go_path)
+        pkg_file_items.append((flat_path, go_path, rust_file, flat_items, prefix))
+
+        # Collect type names with prefix applied
+        type_names, _, _, recv_types = collect_file_items(flat_items, prefix)
+        pkg_all_types.update(type_names)
+        pkg_all_types.update(recv_types)
+        for tname in type_names:
+            if tname not in pkg_type_owners:
+                pkg_type_owners[tname] = flat_path
+
+        # Track interface types
+        for item in flat_items:
+            if item["kind"] == "trait":
+                go_name = apply_prefix(snake_to_pascal(item["name"]), prefix)
+                if is_valid_go_ident(go_name):
+                    pkg_interface_types.add(go_name)
+            elif item["kind"] == "enum":
+                variants = item.get("variants", [])
+                if variants and any(v.get("kind") != "unit" for v in variants):
+                    go_name = apply_prefix(snake_to_pascal(item["name"]), prefix)
+                    if is_valid_go_ident(go_name):
+                        pkg_interface_types.add(go_name)
+
+    # Generation pass
+    pkg_emitted_types = set()
+    pkg_emitted_methods = set()
+    pkg_emitted_funcs = set()
     generated = 0
     total_items = 0
 
-    # Process each package
-    for pkg_dir in sorted(pkg_comparisons.keys()):
-        comps = pkg_comparisons[pkg_dir]
+    for flat_path, go_path, rust_file, flat_items, prefix in pkg_file_items:
+        content = generate_go_file(
+            flat_path, flat_items,
+            pkg_emitted_types, pkg_emitted_methods, pkg_all_types,
+            pkg_type_owners, pkg_emitted_funcs, pkg_interface_types,
+            prefix=prefix
+        )
 
-        # Pre-pass: collect type names and their owning files
-        pkg_all_types = set()       # All type names (for function conflict)
-        pkg_type_owners = {}        # type_name -> go_path (first file that declares it)
-        pkg_interface_types = set() # Types declared as traits (interfaces in Go)
-        pkg_file_items = []         # (go_path, rust_file, flat_items)
+        full_path = os.path.join(base_dir, flat_path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "w") as f:
+            f.write(content)
 
-        for comp in comps:
-            go_path = comp["ExpectedGo"]
-            rust_file = comp["RustFile"]
-            rust_items = comp.get("RustItems", [])
-            if not rust_items:
-                continue
-            flat_items = flatten_items(rust_items, rust_file)
-            # Always include the file (even if empty) to avoid "missing file" warnings
-            pkg_file_items.append((go_path, rust_file, flat_items))
-
-            # Collect type names (and receiver types) and track ownership
-            type_names, _, _, recv_types = collect_file_items(flat_items)
-            pkg_all_types.update(type_names)
-            # Receiver types also block function names
-            pkg_all_types.update(recv_types)
-            for tname in type_names:
-                if tname not in pkg_type_owners:
-                    pkg_type_owners[tname] = go_path
-
-            # Track interface types (traits and data-carrying enums)
-            for item in flat_items:
-                if item["kind"] == "trait":
-                    go_name = snake_to_pascal(item["name"])
-                    if is_valid_go_ident(go_name):
-                        pkg_interface_types.add(go_name)
-                elif item["kind"] == "enum":
-                    variants = item.get("variants", [])
-                    if variants and any(v.get("kind") != "unit" for v in variants):
-                        go_name = snake_to_pascal(item["name"])
-                        if is_valid_go_ident(go_name):
-                            pkg_interface_types.add(go_name)
-
-        # Generation pass: track types, methods, and functions declared so far
-        pkg_emitted_types = set()
-        pkg_emitted_methods = set()
-        pkg_emitted_funcs = set()
-
-        for go_path, rust_file, flat_items in pkg_file_items:
-            content = generate_go_file(
-                go_path, flat_items,
-                pkg_emitted_types, pkg_emitted_methods, pkg_all_types,
-                pkg_type_owners, pkg_emitted_funcs, pkg_interface_types
-            )
-
-            full_path = os.path.join(base_dir, go_path)
-            os.makedirs(os.path.dirname(full_path), exist_ok=True)
-            with open(full_path, "w") as f:
-                f.write(content)
-
-            generated += 1
-            total_items += len(flat_items)
+        generated += 1
+        total_items += len(flat_items)
 
     print(f"Generated {generated} files with {total_items} total items")
 
