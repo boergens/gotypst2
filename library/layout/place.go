@@ -20,22 +20,48 @@ const (
 
 type FlushElem struct{}
 
-func (r FlushElem) New() FlushElem { panic("unimplemented") }
+func (r FlushElem) New() FlushElem {
+	return FlushElem{}
+}
 
-func (r PlaceElem) New(body Content) PlaceElem { panic("unimplemented") }
+func (r PlaceElem) New(body Content) PlaceElem {
+	return PlaceElem{Body: body}
+}
 
-func (r *PlaceElem) WithAlignment(alignment Smart) PlaceElem { panic("unimplemented") }
+func (r *PlaceElem) WithAlignment(alignment Smart) PlaceElem {
+	r.Alignment.Set(alignment)
+	return *r
+}
 
-func (r *PlaceElem) WithScope(scope PlacementScope) PlaceElem { panic("unimplemented") }
+func (r *PlaceElem) WithScope(scope PlacementScope) PlaceElem {
+	r.ScopeField.Set(scope)
+	return *r
+}
 
-func (r *PlaceElem) WithFloat(float bool) PlaceElem { panic("unimplemented") }
+func (r *PlaceElem) WithFloat(float bool) PlaceElem {
+	r.Float.Set(float)
+	return *r
+}
 
-func (r *PlaceElem) WithClearance(clearance Length) PlaceElem { panic("unimplemented") }
+func (r *PlaceElem) WithClearance(clearance Length) PlaceElem {
+	r.Clearance.Set(clearance)
+	return *r
+}
 
-func (r *PlaceElem) WithDx(dx Rel) PlaceElem { panic("unimplemented") }
+func (r *PlaceElem) WithDx(dx Rel) PlaceElem {
+	r.Dx.Set(dx)
+	return *r
+}
 
-func (r *PlaceElem) WithDy(dy Rel) PlaceElem { panic("unimplemented") }
+func (r *PlaceElem) WithDy(dy Rel) PlaceElem {
+	r.Dy.Set(dy)
+	return *r
+}
 
-func (r PlaceElem) Constructor() *NativeFuncData { panic("unimplemented") }
+func (r PlaceElem) Constructor() *NativeFuncData {
+	return &NativeFuncData{}
+}
 
-func (r PlaceElem) Scope() Scope { panic("unimplemented") }
+func (r PlaceElem) Scope() Scope {
+	return Scope{}
+}
