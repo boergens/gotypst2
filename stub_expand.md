@@ -101,4 +101,19 @@ Do NOT attempt to fix other files to unblock yourself.
 
 ## When You're Done
 
-Mark your bead as closed.
+1. Stage and commit your changes with a descriptive message:
+   ```bash
+   git add library/path/to/your_file.go
+   git commit -m "Implement library/path/to/your_file.go"
+   ```
+2. Push your work to the remote:
+   ```bash
+   git push
+   ```
+3. Mark your bead as closed:
+   ```bash
+   bd close <your-bead-id>
+   bd sync
+   ```
+
+**Your work is not complete until it is pushed.** Do not stop at just editing the file — always commit and push so your implementation is preserved and visible to others.
