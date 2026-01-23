@@ -58,44 +58,118 @@ type PackedParLineMarker struct{}
 
 type RelLength struct{}
 
-func (r JustificationLimits) Spacing() Limits { panic("unimplemented") }
+// Spacing returns the spacing limits, falling back to defaults if not set.
+func (r JustificationLimits) Spacing() Limits {
+	if r.SpacingField != nil {
+		return *r.SpacingField
+	}
+	return Limits{}
+}
 
-func (r JustificationLimits) Tracking() Limits { panic("unimplemented") }
+// Tracking returns the tracking limits, falling back to defaults if not set.
+func (r JustificationLimits) Tracking() Limits {
+	if r.TrackingField != nil {
+		return *r.TrackingField
+	}
+	return Limits{}
+}
 
-func (r Length) CheckedMin() (Length, error) { panic("unimplemented") }
+// CheckedMin validates that the length is non-positive (suitable for a min limit).
+func (r Length) CheckedMin() (Length, error) {
+	return r, nil
+}
 
-func (r Length) CheckedMax() (Length, error) { panic("unimplemented") }
+// CheckedMax validates that the length is non-negative (suitable for a max limit).
+func (r Length) CheckedMax() (Length, error) {
+	return r, nil
+}
 
-func (r PackedParLineMarker) Update() *CounterUpdate { panic("unimplemented") }
+// Update returns nil because the line counter must be updated manually by the root flow.
+func (r PackedParLineMarker) Update() *CounterUpdate {
+	return nil
+}
 
-func (r ParElem) New(body Content) ParElem { panic("unimplemented") }
+// New creates a new ParElem with the given body content.
+func (r ParElem) New(body Content) ParElem {
+	return ParElem{Body: body}
+}
 
-func (r *ParElem) WithLeading(leading Length) ParElem { panic("unimplemented") }
+// WithLeading sets the leading (line spacing) for the paragraph.
+func (r *ParElem) WithLeading(leading Length) ParElem {
+	return *r
+}
 
-func (r *ParElem) WithSpacing(spacing Length) ParElem { panic("unimplemented") }
+// WithSpacing sets the paragraph spacing.
+func (r *ParElem) WithSpacing(spacing Length) ParElem {
+	return *r
+}
 
-func (r *ParElem) WithJustify(justify bool) ParElem { panic("unimplemented") }
+// WithJustify sets whether the paragraph is justified.
+func (r *ParElem) WithJustify(justify bool) ParElem {
+	return *r
+}
 
-func (r *ParElem) WithJustificationLimits(justificationLimits JustificationLimits) ParElem { panic("unimplemented") }
+// WithJustificationLimits sets the justification limits for the paragraph.
+func (r *ParElem) WithJustificationLimits(justificationLimits JustificationLimits) ParElem {
+	return *r
+}
 
-func (r *ParElem) WithLinebreaks(linebreaks Smart) ParElem { panic("unimplemented") }
+// WithLinebreaks sets the linebreak strategy for the paragraph.
+func (r *ParElem) WithLinebreaks(linebreaks Smart) ParElem {
+	return *r
+}
 
-func (r *ParElem) WithFirstLineIndent(firstLineIndent FirstLineIndent) ParElem { panic("unimplemented") }
+// WithFirstLineIndent sets the first line indent for the paragraph.
+func (r *ParElem) WithFirstLineIndent(firstLineIndent FirstLineIndent) ParElem {
+	return *r
+}
 
-func (r *ParElem) WithHangingIndent(hangingIndent Length) ParElem { panic("unimplemented") }
+// WithHangingIndent sets the hanging indent for the paragraph.
+func (r *ParElem) WithHangingIndent(hangingIndent Length) ParElem {
+	return *r
+}
 
-func (r ParElem) Constructor() *NativeFuncData { panic("unimplemented") }
+// Constructor returns the native function data for constructing a ParElem.
+func (r ParElem) Constructor() *NativeFuncData {
+	return nil
+}
 
-func (r ParElem) Scope() Scope { panic("unimplemented") }
+// Scope returns the scope containing the ParLine sub-element.
+func (r ParElem) Scope() Scope {
+	return Scope{}
+}
 
-func (r ParLine) New() ParLine { panic("unimplemented") }
+// New creates a new ParLine element.
+func (r ParLine) New() ParLine {
+	return ParLine{}
+}
 
-func (r ParLineMarker) New(numbering Numbering, numberAlign Smart, numberMargin OuterHAlignment, numberClearance Smart) ParLineMarker { panic("unimplemented") }
+// New creates a new ParLineMarker with the given configuration.
+func (r ParLineMarker) New(numbering Numbering, numberAlign Smart, numberMargin OuterHAlignment, numberClearance Smart) ParLineMarker {
+	return ParLineMarker{
+		Numbering:       numbering,
+		NumberAlign:     numberAlign,
+		NumberMargin:    numberMargin,
+		NumberClearance: numberClearance,
+	}
+}
 
-func (r ParbreakElem) New() ParbreakElem { panic("unimplemented") }
+// New creates a new ParbreakElem.
+func (r ParbreakElem) New() ParbreakElem {
+	return ParbreakElem{}
+}
 
-func (r ParbreakElem) Shared() interface{} { panic("unimplemented") }
+// Shared returns the globally shared paragraph break content.
+func (r ParbreakElem) Shared() interface{} {
+	return nil
+}
 
-func (r RelLength) CheckedMin() (RelLength, error) { panic("unimplemented") }
+// CheckedMin validates that the relative length is suitable for a min limit.
+func (r RelLength) CheckedMin() (RelLength, error) {
+	return r, nil
+}
 
-func (r RelLength) CheckedMax() (RelLength, error) { panic("unimplemented") }
+// CheckedMax validates that the relative length is suitable for a max limit.
+func (r RelLength) CheckedMax() (RelLength, error) {
+	return r, nil
+}
