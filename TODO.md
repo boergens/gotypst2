@@ -10,7 +10,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 ## library/foundations/
 
-- [ ] library/foundations/array.go
+- [x] library/foundations/array.go
 - [ ] library/foundations/calc.go
 - [ ] library/foundations/content/element.go
 - [ ] library/foundations/content/field.go
