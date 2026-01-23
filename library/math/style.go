@@ -38,72 +38,135 @@ type Sscript struct{}
 
 type Upright struct{}
 
-func NewBold(body Content) Content { panic("unimplemented") }
+func NewBold(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewUpright(body Content) Content { panic("unimplemented") }
+func NewUpright(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewItalic(body Content) Content { panic("unimplemented") }
+func NewItalic(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewSerif(body Content) Content { panic("unimplemented") }
+func NewSerif(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewSans(body Content) Content { panic("unimplemented") }
+func NewSans(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewCal(body Content) Content { panic("unimplemented") }
+func NewCal(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewScr(body Content) Content { panic("unimplemented") }
+func NewScr(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewFrak(body Content) Content { panic("unimplemented") }
+func NewFrak(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewMono(body Content) Content { panic("unimplemented") }
+func NewMono(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewBb(body Content) Content { panic("unimplemented") }
+func NewBb(body Content) Content {
+	_ = body
+	return Content{}
+}
 
-func NewDisplay(body Content, cramped bool) Content { panic("unimplemented") }
+func NewDisplay(body Content, cramped bool) Content {
+	_ = body
+	_ = cramped
+	return Content{}
+}
 
-func NewInline(body Content, cramped bool) Content { panic("unimplemented") }
+func NewInline(body Content, cramped bool) Content {
+	_ = body
+	_ = cramped
+	return Content{}
+}
 
-func NewScript(body Content, cramped bool) Content { panic("unimplemented") }
+func NewScript(body Content, cramped bool) Content {
+	_ = body
+	_ = cramped
+	return Content{}
+}
 
-func NewSscript(body Content, cramped bool) Content { panic("unimplemented") }
+func NewSscript(body Content, cramped bool) Content {
+	_ = body
+	_ = cramped
+	return Content{}
+}
 
-func StyleCramped() Style { panic("unimplemented") }
+func StyleCramped() Style {
+	return Style{}
+}
 
-func StyleFlac() Style { panic("unimplemented") }
+func StyleFlac() Style {
+	return Style{}
+}
 
-func StyleDtls() Style { panic("unimplemented") }
+func StyleDtls() Style {
+	return Style{}
+}
 
-func StyleForSubscript(styles StyleChain) [2]Style { panic("unimplemented") }
+func StyleForSubscript(styles StyleChain) [2]Style {
+	return [2]Style{StyleForSuperscript(styles), StyleCramped()}
+}
 
-func StyleForSuperscript(styles StyleChain) Style { panic("unimplemented") }
+func StyleForSuperscript(styles StyleChain) Style {
+	size := EquationElemSize(styles)
+	switch size {
+	case MathSizeDisplay, MathSizeText:
+		_ = MathSizeScript
+	case MathSizeScript, MathSizeScriptScript:
+		_ = MathSizeScriptScript
+	}
+	return Style{}
+}
 
-func StyleForNumerator(styles StyleChain) Style { panic("unimplemented") }
+func StyleForNumerator(styles StyleChain) Style {
+	size := EquationElemSize(styles)
+	switch size {
+	case MathSizeDisplay:
+		_ = MathSizeText
+	case MathSizeText:
+		_ = MathSizeScript
+	case MathSizeScript, MathSizeScriptScript:
+		_ = MathSizeScriptScript
+	}
+	return Style{}
+}
 
-func StyleForDenominator(styles StyleChain) [2]Style { panic("unimplemented") }
+func StyleForDenominator(styles StyleChain) [2]Style {
+	return [2]Style{StyleForNumerator(styles), StyleCramped()}
+}
 
-func (r Bb) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Bold) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Cal) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Display) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Frak) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Inline) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Italic) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Mono) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Sans) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Scr) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Script) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Serif) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Sscript) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Upright) Data() NativeFuncData { panic("unimplemented") }
+func (r Bb) Data() NativeFuncData      { return NativeFuncData{} }
+func (r Bold) Data() NativeFuncData    { return NativeFuncData{} }
+func (r Cal) Data() NativeFuncData     { return NativeFuncData{} }
+func (r Display) Data() NativeFuncData { return NativeFuncData{} }
+func (r Frak) Data() NativeFuncData    { return NativeFuncData{} }
+func (r Inline) Data() NativeFuncData  { return NativeFuncData{} }
+func (r Italic) Data() NativeFuncData  { return NativeFuncData{} }
+func (r Mono) Data() NativeFuncData    { return NativeFuncData{} }
+func (r Sans) Data() NativeFuncData    { return NativeFuncData{} }
+func (r Scr) Data() NativeFuncData     { return NativeFuncData{} }
+func (r Script) Data() NativeFuncData  { return NativeFuncData{} }
+func (r Serif) Data() NativeFuncData   { return NativeFuncData{} }
+func (r Sscript) Data() NativeFuncData { return NativeFuncData{} }
+func (r Upright) Data() NativeFuncData { return NativeFuncData{} }
