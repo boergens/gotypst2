@@ -24,6 +24,14 @@ struct Cli {
     /// Filter to specific crate
     #[arg(long = "crate-filter")]
     crate_filter: Option<String>,
+
+    /// Parse a single file (e.g., cargo expand output) instead of walking a directory
+    #[arg(long)]
+    file: Option<PathBuf>,
+
+    /// Crate name to use when in --file mode
+    #[arg(long = "crate-name")]
+    crate_name: Option<String>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -101,11 +109,68 @@ struct ApiVisitor {
     items: Vec<ApiItem>,
     current_impl_type: Option<String>,
     current_impl_trait: Option<String>,
+    // File mode fields
+    file_mode: bool,
+    module_path: Vec<String>,
+    file_items: HashMap<String, Vec<ApiItem>>,
+    crate_name: String,
 }
 
 impl ApiVisitor {
     fn is_public(vis: &Visibility) -> bool {
         matches!(vis, Visibility::Public(_))
+    }
+
+    /// Check if an item has #[doc(hidden)] attribute
+    fn is_doc_hidden(attrs: &[syn::Attribute]) -> bool {
+        for attr in attrs {
+            if attr.path().is_ident("doc") {
+                if let syn::Meta::List(ref ml) = attr.meta {
+                    let tokens = ml.tokens.to_string();
+                    if tokens.trim() == "hidden" {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Get the virtual file path for the current module path
+    fn current_file_path(&self) -> String {
+        if self.module_path.is_empty() {
+            format!("{}/src/lib.rs", self.crate_name)
+        } else if self.module_path.len() == 1 {
+            format!("{}/src/{}.rs", self.crate_name, self.module_path[0])
+        } else {
+            format!("{}/src/{}.rs", self.crate_name, self.module_path.join("/"))
+        }
+    }
+
+    /// Push an item, routing to file_items in file mode
+    fn push_item(&mut self, item: ApiItem) {
+        if self.file_mode {
+            let path = self.current_file_path();
+            self.file_items.entry(path).or_default().push(item);
+        } else {
+            self.items.push(item);
+        }
+    }
+
+    /// Extract #[path = "..."] attribute value from a module
+    fn get_path_attr(attrs: &[syn::Attribute]) -> Option<String> {
+        for attr in attrs {
+            if attr.path().is_ident("path") {
+                if let syn::Meta::NameValue(nv) = &attr.meta {
+                    if let syn::Expr::Lit(expr_lit) = &nv.value {
+                        if let syn::Lit::Str(s) = &expr_lit.lit {
+                            return Some(s.value());
+                        }
+                    }
+                }
+            }
+        }
+        None
     }
 
     fn visibility_string(vis: &Visibility) -> Option<String> {
@@ -177,8 +242,37 @@ impl ApiVisitor {
 impl<'ast> Visit<'ast> for ApiVisitor {
     fn visit_item(&mut self, item: &'ast Item) {
         match item {
+            Item::Mod(m) if self.file_mode => {
+                // In file mode, track module nesting to reconstruct file paths
+                if let Some(ref content) = m.content {
+                    // Skip doc(hidden) modules
+                    if Self::is_doc_hidden(&m.attrs) {
+                        return;
+                    }
+
+                    // Determine module name: check for #[path = "..."] override
+                    let mod_name = if let Some(path_val) = Self::get_path_attr(&m.attrs) {
+                        // #[path = "plugin.rs"] mod plugin_ -> use "plugin"
+                        path_val.trim_end_matches(".rs").to_string()
+                    } else {
+                        m.ident.to_string()
+                    };
+
+                    self.module_path.push(mod_name);
+                    for item in &content.1 {
+                        self.visit_item(item);
+                    }
+                    self.module_path.pop();
+                }
+                // Don't call visit_item recursively via syn::visit (we handled it)
+                return;
+            }
+
             Item::Fn(f) if Self::is_public(&f.vis) => {
-                self.items.push(ApiItem {
+                if Self::is_doc_hidden(&f.attrs) {
+                    return;
+                }
+                self.push_item(ApiItem {
                     kind: "fn".to_string(),
                     name: f.sig.ident.to_string(),
                     visibility: Self::visibility_string(&f.vis),
@@ -191,6 +285,9 @@ impl<'ast> Visit<'ast> for ApiVisitor {
             }
 
             Item::Struct(s) if Self::is_public(&s.vis) => {
+                if Self::is_doc_hidden(&s.attrs) {
+                    return;
+                }
                 let fields = match &s.fields {
                     Fields::Named(named) => named
                         .named
@@ -213,7 +310,7 @@ impl<'ast> Visit<'ast> for ApiVisitor {
                         .collect(),
                     Fields::Unit => vec![],
                 };
-                self.items.push(ApiItem {
+                self.push_item(ApiItem {
                     kind: "struct".to_string(),
                     name: s.ident.to_string(),
                     visibility: Self::visibility_string(&s.vis),
@@ -225,6 +322,9 @@ impl<'ast> Visit<'ast> for ApiVisitor {
             }
 
             Item::Enum(e) if Self::is_public(&e.vis) => {
+                if Self::is_doc_hidden(&e.attrs) {
+                    return;
+                }
                 let variants = e
                     .variants
                     .iter()
@@ -262,7 +362,7 @@ impl<'ast> Visit<'ast> for ApiVisitor {
                         }
                     })
                     .collect();
-                self.items.push(ApiItem {
+                self.push_item(ApiItem {
                     kind: "enum".to_string(),
                     name: e.ident.to_string(),
                     visibility: Self::visibility_string(&e.vis),
@@ -274,6 +374,9 @@ impl<'ast> Visit<'ast> for ApiVisitor {
             }
 
             Item::Trait(t) if Self::is_public(&t.vis) => {
+                if Self::is_doc_hidden(&t.attrs) {
+                    return;
+                }
                 let methods: Vec<ApiItem> = t
                     .items
                     .iter()
@@ -294,7 +397,7 @@ impl<'ast> Visit<'ast> for ApiVisitor {
                         }
                     })
                     .collect();
-                self.items.push(ApiItem {
+                self.push_item(ApiItem {
                     kind: "trait".to_string(),
                     name: t.ident.to_string(),
                     visibility: Self::visibility_string(&t.vis),
@@ -306,7 +409,10 @@ impl<'ast> Visit<'ast> for ApiVisitor {
             }
 
             Item::Type(t) if Self::is_public(&t.vis) => {
-                self.items.push(ApiItem {
+                if Self::is_doc_hidden(&t.attrs) {
+                    return;
+                }
+                self.push_item(ApiItem {
                     kind: "type".to_string(),
                     name: t.ident.to_string(),
                     visibility: Self::visibility_string(&t.vis),
@@ -317,7 +423,10 @@ impl<'ast> Visit<'ast> for ApiVisitor {
             }
 
             Item::Const(c) if Self::is_public(&c.vis) => {
-                self.items.push(ApiItem {
+                if Self::is_doc_hidden(&c.attrs) {
+                    return;
+                }
+                self.push_item(ApiItem {
                     kind: "const".to_string(),
                     name: c.ident.to_string(),
                     visibility: Self::visibility_string(&c.vis),
@@ -328,7 +437,10 @@ impl<'ast> Visit<'ast> for ApiVisitor {
             }
 
             Item::Static(s) if Self::is_public(&s.vis) => {
-                self.items.push(ApiItem {
+                if Self::is_doc_hidden(&s.attrs) {
+                    return;
+                }
+                self.push_item(ApiItem {
                     kind: "static".to_string(),
                     name: s.ident.to_string(),
                     visibility: Self::visibility_string(&s.vis),
@@ -350,6 +462,10 @@ impl<'ast> Visit<'ast> for ApiVisitor {
                     .iter()
                     .filter_map(|item| {
                         if let ImplItem::Fn(m) = item {
+                            // Skip doc(hidden) methods
+                            if Self::is_doc_hidden(&m.attrs) {
+                                return None;
+                            }
                             if Self::is_public(&m.vis) || trait_name.is_some() {
                                 return Some(ApiItem {
                                     kind: "fn".to_string(),
@@ -368,7 +484,7 @@ impl<'ast> Visit<'ast> for ApiVisitor {
                     .collect();
 
                 if !methods.is_empty() {
-                    self.items.push(ApiItem {
+                    self.push_item(ApiItem {
                         kind: "impl".to_string(),
                         name: self_type.clone(),
                         self_type: Some(self_type),
@@ -478,30 +594,84 @@ fn process_crate(name: &str, crate_dir: &Path, base_dir: &Path) -> CrateInfo {
     }
 }
 
+fn process_file_mode(file_path: &Path, crate_name: &str) -> ApiReport {
+    let content = match fs::read_to_string(file_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("Error reading {}: {}", file_path.display(), e);
+            std::process::exit(1);
+        }
+    };
+
+    let file = match syn::parse_file(&content) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("Error parsing {}: {}", file_path.display(), e);
+            std::process::exit(1);
+        }
+    };
+
+    let mut visitor = ApiVisitor {
+        file_mode: true,
+        crate_name: crate_name.to_string(),
+        ..Default::default()
+    };
+    visitor.visit_file(&file);
+
+    // Build CrateInfo from file_items
+    let mut files: Vec<FileInfo> = visitor
+        .file_items
+        .into_iter()
+        .filter(|(_, items)| !items.is_empty())
+        .map(|(path, items)| FileInfo { path, items })
+        .collect();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+
+    ApiReport {
+        crates: vec![CrateInfo {
+            name: crate_name.to_string(),
+            files,
+        }],
+    }
+}
+
 fn main() {
     let cli = Cli::parse();
 
-    let crates = find_crates(&cli.dir);
-    let mut report = ApiReport::default();
+    let report = if let Some(ref file_path) = cli.file {
+        let crate_name = cli
+            .crate_name
+            .as_deref()
+            .unwrap_or_else(|| {
+                eprintln!("--crate-name is required when using --file");
+                std::process::exit(1);
+            });
+        process_file_mode(file_path, crate_name)
+    } else {
+        let crates = find_crates(&cli.dir);
+        let mut report = ApiReport::default();
 
-    for (name, crate_dir) in &crates {
-        if let Some(ref filter) = cli.crate_filter {
-            if name != filter {
-                continue;
+        for (name, crate_dir) in &crates {
+            if let Some(ref filter) = cli.crate_filter {
+                if name != filter {
+                    continue;
+                }
+            }
+
+            let crate_info = process_crate(name, crate_dir, &cli.dir);
+            if !crate_info.files.is_empty() {
+                report.crates.push(crate_info);
             }
         }
 
-        let crate_info = process_crate(name, crate_dir, &cli.dir);
-        if !crate_info.files.is_empty() {
-            report.crates.push(crate_info);
+        // Sort for consistent output
+        report.crates.sort_by(|a, b| a.name.cmp(&b.name));
+        for crate_info in &mut report.crates {
+            crate_info.files.sort_by(|a, b| a.path.cmp(&b.path));
         }
-    }
 
-    // Sort for consistent output
-    report.crates.sort_by(|a, b| a.name.cmp(&b.name));
-    for crate_info in &mut report.crates {
-        crate_info.files.sort_by(|a, b| a.path.cmp(&b.path));
-    }
+        report
+    };
 
     match cli.format.as_str() {
         "json" => {
