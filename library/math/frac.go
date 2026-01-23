@@ -25,12 +25,31 @@ type BinomElem struct {
 
 var FRACPADDING = 0
 
-func (r BinomElem) New(upper Content, lower []Content) BinomElem { panic("unimplemented") }
+func (r BinomElem) New(upper Content, lower []Content) BinomElem {
+	return BinomElem{
+		Upper: upper,
+		Lower: lower,
+	}
+}
 
-func (r FracElem) New(num Content, denom Content) FracElem { panic("unimplemented") }
+func (r FracElem) New(num Content, denom Content) FracElem {
+	return FracElem{
+		Num:   num,
+		Denom: denom,
+	}
+}
 
-func (r *FracElem) WithStyle(style FracStyle) FracElem { panic("unimplemented") }
+func (r *FracElem) WithStyle(style FracStyle) FracElem {
+	r.Style = Settable{Value: style, IsSet: true}
+	return *r
+}
 
-func (r *FracElem) WithNumDeparenthesized(numDeparenthesized bool) FracElem { panic("unimplemented") }
+func (r *FracElem) WithNumDeparenthesized(numDeparenthesized bool) FracElem {
+	r.NumDeparenthesized = Settable{Value: numDeparenthesized, IsSet: true}
+	return *r
+}
 
-func (r *FracElem) WithDenomDeparenthesized(denomDeparenthesized bool) FracElem { panic("unimplemented") }
+func (r *FracElem) WithDenomDeparenthesized(denomDeparenthesized bool) FracElem {
+	r.DenomDeparenthesized = Settable{Value: denomDeparenthesized, IsSet: true}
+	return *r
+}
