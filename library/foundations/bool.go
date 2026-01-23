@@ -1,5 +1,12 @@
 package foundations
 
-type Bool struct{}
+type Bool struct {
+	value bool
+}
 
-func (r Bool) Repr() string { panic("unimplemented") }
+func (r Bool) Repr() string {
+	if r.value {
+		return "true"
+	}
+	return "false"
+}
