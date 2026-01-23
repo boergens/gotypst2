@@ -18,7 +18,7 @@ const maxHTMLDepth = 72
 const maxCallDepth = 80
 
 type Engine struct {
-	Routines     interface{}
+	Routines     *Routines
 	World        Tracked
 	Introspector Protected
 	Traced       Tracked

@@ -4,7 +4,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 ## library/
 
-- [ ] library/engine.go
+- [x] library/engine.go
 - [ ] library/routines.go
 - [ ] library/symbols.go
 
