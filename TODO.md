@@ -126,7 +126,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/model/enum.go
 - [x] library/model/figure.go
 - [x] library/model/footnote.go
-- [ ] library/model/heading.go
+- [x] library/model/heading.go
 - [ ] library/model/link.go
 - [ ] library/model/list.go
 - [ ] library/model/numbering.go
