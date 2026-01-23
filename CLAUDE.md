@@ -4,7 +4,7 @@ Go port of the Typst compiler. All current work is stub expansion — see `TODO.
 
 ## Task: Expand Stubs
 
-Pick a `[ ]` item from `TODO.md`, implement it, mark it `[x]`, commit, push.
+Pick a `[ ]` item from `TODO.md`, implement it, mark it `[x]`, commit, push. Then pick the next one and repeat until stopped.
 
 ## Mental Model
 

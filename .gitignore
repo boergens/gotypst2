@@ -15,6 +15,9 @@ go.work.sum
 # Rust
 tools/rustapi/target/
 
+# Python
+tools/__pycache__/
+
 # IDE
 .idea/
 .vscode/
