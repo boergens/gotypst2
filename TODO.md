@@ -96,7 +96,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 - [x] library/loading/cbor.go
 - [x] library/loading/csv.go
-- [ ] library/loading/json.go
+- [x] library/loading/json.go
 - [ ] library/loading/toml.go
 - [ ] library/loading/xml.go
 - [ ] library/loading/yaml.go
