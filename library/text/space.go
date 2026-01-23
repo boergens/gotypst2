@@ -7,8 +7,14 @@ type PackedSpace struct{}
 
 func (r PackedSpace) PlainText(text string) {}
 
-func (r SpaceElem) New() SpaceElem { panic("unimplemented") }
+func (r SpaceElem) New() SpaceElem {
+	return SpaceElem{}
+}
 
-func (r SpaceElem) Shared() interface{} { panic("unimplemented") }
+func (r SpaceElem) Shared() interface{} {
+	return nil
+}
 
-func (r SpaceElem) Repr() string { panic("unimplemented") }
+func (r SpaceElem) Repr() string {
+	return "[ ]"
+}
