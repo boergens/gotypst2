@@ -27,3 +27,9 @@ Thumbs.db
 
 # Reference implementation (separate repo)
 typst-reference/
+
+# Gas Town (added by gt)
+.runtime/
+.claude/
+.beads/
+.logs/
