@@ -120,7 +120,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 ## library/model/
 
 - [x] library/model/bibliography.go
-- [ ] library/model/cite.go
+- [x] library/model/cite.go
 - [ ] library/model/document.go
 - [ ] library/model/emph.go
 - [ ] library/model/enum.go
