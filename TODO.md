@@ -133,11 +133,11 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/model/outline.go
 - [x] library/model/par.go
 - [x] library/model/quote.go
-- [ ] library/model/reference.go
-- [ ] library/model/strong.go
-- [ ] library/model/table.go
-- [ ] library/model/terms.go
-- [ ] library/model/title.go
+- [x] library/model/reference.go
+- [x] library/model/strong.go
+- [x] library/model/table.go
+- [x] library/model/terms.go
+- [x] library/model/title.go
 
 ## library/pdf/
 

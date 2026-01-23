@@ -7,10 +7,28 @@ type TitleElem struct {
 
 type PackedTitle struct{}
 
-func (r PackedTitle) ShowSet(Styles StyleChain) Styles { panic("unimplemented") }
+func (r PackedTitle) ShowSet(styles StyleChain) Styles {
+	return Styles{}
+}
 
-func (r TitleElem) New() TitleElem { panic("unimplemented") }
+func (r TitleElem) New() TitleElem {
+	return TitleElem{}
+}
 
-func (r *TitleElem) WithBody(body Smart) TitleElem { panic("unimplemented") }
+func (r *TitleElem) WithBody(body Smart) TitleElem {
+	r.Body = Settable{Value: body, IsSet: true}
+	return *r
+}
 
-func (r TitleElem) ResolveBody(styles StyleChain) (Content, error) { panic("unimplemented") }
+func (r TitleElem) ResolveBody(styles StyleChain) (Content, error) {
+	if r.Body.IsSet {
+		smart, ok := r.Body.Value.(Smart)
+		if ok && !smart.IsAuto() {
+			c, ok := smart.Custom().(Content)
+			if ok {
+				return c, nil
+			}
+		}
+	}
+	return Content{}, nil
+}
