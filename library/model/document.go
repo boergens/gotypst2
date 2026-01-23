@@ -20,7 +20,9 @@ type DocumentInfo struct {
 	Locale Smart
 }
 
-func (r DocumentElem) New() DocumentElem { panic("unimplemented") }
+func (r DocumentElem) New() DocumentElem {
+	return DocumentElem{}
+}
 
 func (r *DocumentInfo) Populate(styles Styles) {}
 
