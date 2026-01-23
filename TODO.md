@@ -90,7 +90,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/layout/size.go
 - [x] library/layout/spacing.go
 - [x] library/layout/stack.go
-- [ ] library/layout/transform.go
+- [x] library/layout/transform.go
 
 ## library/loading/
 
