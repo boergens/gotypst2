@@ -50,7 +50,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/introspection/counter.go
 - [x] library/introspection/here.go
 - [x] library/introspection/introspector.go
-- [ ] library/introspection/locate.go
+- [x] library/introspection/locate.go
 - [ ] library/introspection/location.go
 - [ ] library/introspection/locator.go
 - [ ] library/introspection/metadata.go
