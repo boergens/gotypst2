@@ -129,10 +129,10 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/model/heading.go
 - [x] library/model/link.go
 - [x] library/model/list.go
-- [ ] library/model/numbering.go
-- [ ] library/model/outline.go
-- [ ] library/model/par.go
-- [ ] library/model/quote.go
+- [x] library/model/numbering.go
+- [x] library/model/outline.go
+- [x] library/model/par.go
+- [x] library/model/quote.go
 - [ ] library/model/reference.go
 - [ ] library/model/strong.go
 - [ ] library/model/table.go
