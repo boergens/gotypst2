@@ -75,7 +75,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/layout/grid/resolve.go
 - [x] library/layout/hide.go
 - [x] library/layout/layout.go
-- [ ] library/layout/length.go
+- [x] library/layout/length.go
 - [ ] library/layout/measure.go
 - [ ] library/layout/pad.go
 - [ ] library/layout/page.go
