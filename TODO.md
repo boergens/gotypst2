@@ -52,7 +52,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/introspection/introspector.go
 - [x] library/introspection/locate.go
 - [x] library/introspection/location.go
-- [ ] library/introspection/locator.go
+- [x] library/introspection/locator.go
 - [ ] library/introspection/metadata.go
 - [ ] library/introspection/query.go
 - [ ] library/introspection/state.go
