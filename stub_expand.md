@@ -6,6 +6,8 @@ You have been assigned a bead to expand a stub file in the `library/` module. Th
 
 Implement the function bodies in the assigned Go stub file based on the corresponding Rust source file. The stubs already have correct type signatures, parameter names, and return types — your job is to replace `panic("unimplemented")` with real Go logic.
 
+**Important mental model:** Every type you reference — `Engine`, `Spanned`, `Value`, `NativeFuncData`, all of them — is also a stub right now. That's expected. You are not writing code that will run today. You are writing the logic structure that will work once all stubs are filled in. Write your implementation as if every type already had its real methods and fields. Construct values, call methods, use fields — trust the signatures. Don't go looking for type definitions in other files; they're all hollow too and seeing that will only confuse you.
+
 ## Finding the Rust Source
 
 The Rust reference is at `typst-reference/crates/typst-library/src/`. The mapping is direct:
