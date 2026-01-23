@@ -108,7 +108,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/math/cancel.go
 - [x] library/math/equation.go
 - [x] library/math/frac.go
-- [ ] library/math/ir/item.go
+- [x] library/math/ir/item.go
 - [ ] library/math/ir/preprocess.go
 - [ ] library/math/lr.go
 - [ ] library/math/matrix.go

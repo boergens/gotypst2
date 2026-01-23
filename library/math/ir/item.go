@@ -183,8 +183,40 @@ const (
 	PositionBelow
 )
 
-func (r MathProperties) Default(styles StyleChain) MathProperties { panic("unimplemented") }
+func (r MathProperties) Default(styles StyleChain) MathProperties {
+	return MathProperties{
+		Limits:   LimitsNever,
+		Class:    MathClassNormal,
+		Size:     EquationElemSize(styles),
+		Ignorant: false,
+		Spaced:   false,
+		Lspace:   nil,
+		Rspace:   nil,
+		Span:     SpanDetached(),
+	}
+}
 
-func (r *Stretch) Resolve(axis Axis) *StretchInfo { panic("unimplemented") }
+func (r *Stretch) Resolve(axis Axis) *StretchInfo {
+	info := r.Field0.Get(axis)
+	if info == nil {
+		return nil
+	}
+	si := info.(*StretchInfo)
+	if si.Buffer != nil {
+		if si.RelativeTo != nil {
+			si.Target = *si.Buffer
+		} else {
+			si.Target = RelMul(si.Target, *si.Buffer)
+		}
+	}
+	return si
+}
 
-func (r *StretchInfo) MulAssign(rhs StretchInfo) {}
+func (r *StretchInfo) MulAssign(rhs StretchInfo) {
+	if r.Buffer != nil {
+		r.Target = RelMul(r.Target, *r.Buffer)
+	}
+	target := rhs.Target
+	r.Buffer = &target
+	r.ShortFall = rhs.ShortFall
+}
