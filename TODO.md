@@ -22,7 +22,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/foundations/decimal.go
 - [x] library/foundations/dict.go
 - [x] library/foundations/duration.go
-- [ ] library/foundations/fields.go
+- [x] library/foundations/fields.go
 - [ ] library/foundations/float.go
 - [~] library/foundations/func.go
 - [ ] library/foundations/int.go
