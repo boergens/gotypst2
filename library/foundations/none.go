@@ -1,6 +1,7 @@
 package foundations
 
-
 type NoneValue struct{}
 
-func (r NoneValue) Repr() string { panic("unimplemented") }
+func (r NoneValue) Repr() string {
+	return "none"
+}
