@@ -20,10 +20,12 @@ Replace `.go` with `.rs` and `library/` with `typst-reference/crates/typst-libra
 
 ## What to Do
 
-1. Read the Rust source file to understand the logic.
-2. Implement function bodies — replace `panic("unimplemented")` with equivalent Go logic.
+1. Read your stub file and the corresponding Rust source file. That's it — don't read other files unless you truly need a type definition you can't infer from context.
+2. Implement **ALL** function bodies — replace every `panic("unimplemented")` with equivalent Go logic. No function should be left unimplemented.
 3. Refine any remaining `interface{}` types where you can determine the correct concrete type from the Rust source.
 4. Follow the naming conventions in `CLAUDE.md` (PascalCase, acronym rules, etc.).
+
+**Be direct and efficient.** Read the stub, read the Rust source, implement. Don't explore the codebase looking at unrelated files, don't read other stub files "for reference," don't search for type definitions across the repo. The types in your stub's signature are already correct — trust them and write the implementation.
 
 ## Rules
 
@@ -222,21 +224,32 @@ The stub signatures already translate most Rust types to Go (`Option<T>` → `*T
 | `StrResult<T>` / `SourceResult<T>` | `(T, error)` multi-return |
 | `Self` in enum methods | The interface type (construct variant structs as return values) |
 
-## When You're Stuck
+## Implement EVERYTHING
 
-If a function depends heavily on types/interfaces from other files that are still stubs, implement what you can and leave `panic("unimplemented")` for functions that are impossible without the dependency. Note which functions are blocked and why.
+**Every function in your file must be implemented.** Do not leave any function as `panic("unimplemented")`.
 
-**Common patterns that may trip you up:**
+If a function returns a struct type that's still a stub elsewhere, return a zero value of that type. For example:
+```go
+// Even if NativeFuncData is still a stub struct, implement it:
+func (r Read) Data() NativeFuncData { return NativeFuncData{} }
+```
 
-- **Rust has `impl Value { fn ty(&self) -> Type }` but Go has no methods on `Value` (an interface):** This is intentional. Implement it as a free function `func ValueTy(v Value) Type` or use a type switch inside the function if behavior differs per variant. The stub generator already handles this — if a method isn't generated, it's because the receiver is an interface type.
+If a function's logic is complex and depends on unported infrastructure, write the best approximation you can:
+- Return zero values for types you can't fully construct
+- Use `fmt.Errorf("not yet implemented: ...")` for error returns if the logic is truly impossible
+- But **never** use `panic("unimplemented")` — that's the marker for "no one has touched this yet"
+
+The bar for "impossible" is very high. Most functions CAN be implemented even when surrounding types are stubs — you just return constructed values. Only error-returning functions where you genuinely cannot determine what to return should use the `fmt.Errorf` fallback.
+
+## Common Patterns
 
 - **`Self` type in variant struct fields:** Some struct variants reference `Self` (e.g., `SelectorOr { V []Self }`). This means the interface type (e.g., `[]Selector`). The `Self` in generated stubs is a placeholder — replace it with the correct interface type when implementing.
 
 - **Enum constructors:** Rust's `Value::Int(42)` becomes `ValueInt{V: 42}` in Go. Construct variant structs directly.
 
-If anything is unclear, just ask the user. We'll be around to answer questions.
+- **Methods on interface types:** If the Rust source has methods on an enum that's now a Go interface, implement them as free functions or use type switches on the variant structs.
 
-Do NOT attempt to fix other files to unblock yourself.
+Do NOT attempt to fix other files to unblock yourself. Do NOT read other files "for reference" — your stub + the Rust source is all you need.
 
 ## When You're Done
 
