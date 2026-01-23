@@ -124,7 +124,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/model/document.go
 - [x] library/model/emph.go
 - [x] library/model/enum.go
-- [ ] library/model/figure.go
+- [x] library/model/figure.go
 - [ ] library/model/footnote.go
 - [ ] library/model/heading.go
 - [ ] library/model/link.go
