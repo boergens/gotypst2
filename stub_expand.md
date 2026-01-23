@@ -256,3 +256,13 @@ Do NOT attempt to fix other files to unblock yourself.
    ```
 
 **Your work is not complete until it is pushed.** Do not stop at just editing the file — always commit and push so your implementation is preserved and visible to others.
+
+## Picking Up the Next Bead
+
+After finishing a bead, check `bd ready` for available work. **Prefer beads where you already have context** — for example:
+
+- If you just implemented `foundations/float.go`, pick up `foundations/int.go` or `foundations/decimal.go` next (same subpackage, similar patterns, you've already read the relevant Rust source)
+- If you read types from `diag.rs` while implementing another file, pick up `diag.go` next
+- Files in the same directory share types and imports — staying in the same subpackage minimizes ramp-up time
+
+Only move to a different subpackage when there's nothing related left to do.
