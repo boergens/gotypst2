@@ -21,32 +21,123 @@ type Norm struct{}
 type Round struct{}
 
 
-var DELIMSHORTFALL = 0
+var DELIMSHORTFALL = Em(0.1)
 
-func NewFloor(size *Rel, body Content) Content { panic("unimplemented") }
+// delims is the table of delimiter pairings for callable symbols.
+var delims = []struct{ Left, Right rune }{
+	{'(', ')'},
+	{'⟮', '⟯'},
+	{'⦇', '⦈'},
+	{'⦅', '⦆'},
+	{'⦓', '⦔'},
+	{'⦕', '⦖'},
+	{'{', '}'},
+	{'⦃', '⦄'},
+	{'[', ']'},
+	{'⦍', '⦐'},
+	{'⦏', '⦎'},
+	{'⟦', '⟧'},
+	{'⦋', '⦌'},
+	{'❲', '❳'},
+	{'⟬', '⟭'},
+	{'⦗', '⦘'},
+	{'⟅', '⟆'},
+	{'⎰', '⎱'},
+	{'⎱', '⎰'},
+	{'⧘', '⧙'},
+	{'⧚', '⧛'},
+	{'⟨', '⟩'},
+	{'⧼', '⧽'},
+	{'⦑', '⦒'},
+	{'⦉', '⦊'},
+	{'⟪', '⟫'},
+	{'⌜', '⌝'},
+	{'⌞', '⌟'},
+	{'|', '|'},
+	{'‖', '‖'},
+	{'⦀', '⦀'},
+	{'⦙', '⦙'},
+	{'⦚', '⦚'},
+}
 
-func NewCeil(size *Rel, body Content) Content { panic("unimplemented") }
+func delimited(body Content, left rune, right rune, size *Rel) Content {
+	elem := (LrElem{}).New(body)
+	if size != nil {
+		elem = (&elem).WithSize(*size)
+	}
+	return Content{}
+}
 
-func NewRound(size *Rel, body Content) Content { panic("unimplemented") }
+func NewFloor(size *Rel, body Content) Content {
+	return delimited(body, '⌊', '⌋', size)
+}
 
-func NewAbs(size *Rel, body Content) Content { panic("unimplemented") }
+func NewCeil(size *Rel, body Content) Content {
+	return delimited(body, '⌈', '⌉', size)
+}
 
-func NewNorm(size *Rel, body Content) Content { panic("unimplemented") }
+func NewRound(size *Rel, body Content) Content {
+	return delimited(body, '⌊', '⌉', size)
+}
 
-func GetLrWrapperFunc(value string) *Func { panic("unimplemented") }
+func NewAbs(size *Rel, body Content) Content {
+	return delimited(body, '|', '|', size)
+}
 
-func (r Abs) Data() NativeFuncData { panic("unimplemented") }
+func NewNorm(size *Rel, body Content) Content {
+	return delimited(body, '‖', '‖', size)
+}
 
-func (r Ceil) Data() NativeFuncData { panic("unimplemented") }
+func GetLrWrapperFunc(value string) *Func {
+	runes := []rune(value)
+	if len(runes) != 1 {
+		return nil
+	}
+	left := runes[0]
+	switch left {
+	case '⌈':
+		return &Func{}
+	case '⌊':
+		return &Func{}
+	default:
+		for _, d := range delims {
+			if d.Left == left {
+				return &Func{}
+			}
+		}
+	}
+	return nil
+}
 
-func (r Floor) Data() NativeFuncData { panic("unimplemented") }
+func (r Abs) Data() NativeFuncData {
+	return NativeFuncData{}
+}
 
-func (r LrElem) New(body Content) LrElem { panic("unimplemented") }
+func (r Ceil) Data() NativeFuncData {
+	return NativeFuncData{}
+}
 
-func (r *LrElem) WithSize(size Rel) LrElem { panic("unimplemented") }
+func (r Floor) Data() NativeFuncData {
+	return NativeFuncData{}
+}
 
-func (r MidElem) New(body Content) MidElem { panic("unimplemented") }
+func (r LrElem) New(body Content) LrElem {
+	return LrElem{Body: body}
+}
 
-func (r Norm) Data() NativeFuncData { panic("unimplemented") }
+func (r *LrElem) WithSize(size Rel) LrElem {
+	r.Size = Settable{Value: size, IsSet: true}
+	return *r
+}
 
-func (r Round) Data() NativeFuncData { panic("unimplemented") }
+func (r MidElem) New(body Content) MidElem {
+	return MidElem{Body: body}
+}
+
+func (r Norm) Data() NativeFuncData {
+	return NativeFuncData{}
+}
+
+func (r Round) Data() NativeFuncData {
+	return NativeFuncData{}
+}

@@ -110,7 +110,7 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 - [x] library/math/frac.go
 - [x] library/math/ir/item.go
 - [x] library/math/ir/preprocess.go
-- [ ] library/math/lr.go
+- [x] library/math/lr.go
 - [ ] library/math/matrix.go
 - [ ] library/math/op.go
 - [ ] library/math/root.go
