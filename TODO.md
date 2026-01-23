@@ -141,8 +141,8 @@ All tasks: Expand stub (see CLAUDE.md for instructions)
 
 ## library/pdf/
 
-- [ ] library/pdf/accessibility.go
-- [ ] library/pdf/attach.go
+- [x] library/pdf/accessibility.go
+- [x] library/pdf/attach.go
 
 ## library/text/
 

@@ -2,11 +2,11 @@ package pdf
 
 
 type AttachElem struct {
-	Path PathOrStr
-	Data Bytes
+	Path         PathOrStr
+	Data         Bytes
 	Relationship Settable
-	MimeType Settable
-	Description Settable
+	MimeType     Settable
+	Description  Settable
 }
 
 type AttachedFileRelationship int
@@ -18,10 +18,21 @@ const (
 	AttachedFileRelationshipSupplement
 )
 
-func (r AttachElem) New(path PathOrStr, data Bytes) AttachElem { panic("unimplemented") }
+func (r AttachElem) New(path PathOrStr, data Bytes) AttachElem {
+	return AttachElem{Path: path, Data: data}
+}
 
-func (r *AttachElem) WithRelationship(relationship *AttachedFileRelationship) AttachElem { panic("unimplemented") }
+func (r *AttachElem) WithRelationship(relationship *AttachedFileRelationship) AttachElem {
+	r.Relationship = Settable{Value: relationship, IsSet: true}
+	return *r
+}
 
-func (r *AttachElem) WithMimeType(mimeType *string) AttachElem { panic("unimplemented") }
+func (r *AttachElem) WithMimeType(mimeType *string) AttachElem {
+	r.MimeType = Settable{Value: mimeType, IsSet: true}
+	return *r
+}
 
-func (r *AttachElem) WithDescription(description *string) AttachElem { panic("unimplemented") }
+func (r *AttachElem) WithDescription(description *string) AttachElem {
+	r.Description = Settable{Value: description, IsSet: true}
+	return *r
+}
