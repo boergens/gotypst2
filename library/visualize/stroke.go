@@ -1,17 +1,30 @@
 package visualize
 
+
 type Stroke struct {
-	Paint      Smart
-	Thickness  Smart
-	Cap        Smart
-	Join       Smart
-	Dash       Smart
+	Paint Smart
+	Thickness Smart
+	Cap Smart
+	Join Smart
+	Dash Smart
 	MiterLimit Smart
 }
 
 type LineCap int
 
+const (
+	LineCapButt LineCap = iota
+	LineCapRound
+	LineCapSquare
+)
+
 type LineJoin int
+
+const (
+	LineJoinMiter LineJoin = iota
+	LineJoinRound
+	LineJoinBevel
+)
 
 type DashPattern struct {
 	Array []DT
@@ -21,17 +34,15 @@ type DashPattern struct {
 type DashLength int
 
 type FixedStroke struct {
-	Paint      Paint
-	Thickness  Abs
-	Cap        LineCap
-	Join       LineJoin
-	Dash       *DashPattern
+	Paint Paint
+	Thickness Abs
+	Cap LineCap
+	Join LineJoin
+	Dash *DashPattern
 	MiterLimit Ratio
 }
 
 type StrokeAbs struct{}
-
-func (r DashLength) Repr() string { panic("unimplemented") }
 
 func (r DashPattern) Repr() string { panic("unimplemented") }
 
@@ -43,7 +54,7 @@ func (r LineJoin) Repr() string { panic("unimplemented") }
 
 func (r Stroke) FromPair(paint ImplInto, thickness Length) Stroke { panic("unimplemented") }
 
-func (r Stroke) Construct(args Args) SourceResult { panic("unimplemented") }
+func (r Stroke) Construct(args Args) (Stroke, error) { panic("unimplemented") }
 
 func (r Stroke) Constructor() *NativeFuncData { panic("unimplemented") }
 

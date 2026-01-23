@@ -1,14 +1,13 @@
 package image
 
+
 type SvgImage struct {
 	Field0 SvgImageInner
 }
 
-func (r SvgImage) New(data Bytes) LoadResult { panic("unimplemented") }
+func (r SvgImage) New(data Bytes) (SvgImage, error) { panic("unimplemented") }
 
-func (r SvgImage) WithFontsImages(data Bytes, world Tracked, families []string, svgFile *FileId) LoadResult {
-	panic("unimplemented")
-}
+func (r SvgImage) WithFontsImages(data Bytes, world Tracked, families []string, svgFile *FileId) (SvgImage, error) { panic("unimplemented") }
 
 func (r SvgImage) Data() Bytes { panic("unimplemented") }
 

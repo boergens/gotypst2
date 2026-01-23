@@ -1,15 +1,22 @@
 package library
 
+
 type TextElem struct {
 	Text string
 }
 
 type FontFamily struct {
-	Name        string
+	Name string
 	CoversField *Covers
 }
 
-type Covers int
+type Covers interface { isCovers() }
+
+type CoversLatinInCjk struct{}
+type CoversRegex struct { V Regex }
+
+func (CoversLatinInCjk) isCovers() {}
+func (CoversRegex) isCovers() {}
 
 type FontList struct {
 	Field0 []FontFamily
@@ -19,13 +26,39 @@ type TextSize struct {
 	Field0 Length
 }
 
-type TopEdge int
+type TopEdge interface { isTopEdge() }
+
+type TopEdgeMetric struct { V TopEdgeMetric }
+type TopEdgeLength struct { V Length }
+
+func (TopEdgeMetric) isTopEdge() {}
+func (TopEdgeLength) isTopEdge() {}
 
 type TopEdgeMetric int
 
-type BottomEdge int
+const (
+	TopEdgeMetricAscender TopEdgeMetric = iota
+	TopEdgeMetricCapHeight
+	TopEdgeMetricXHeight
+	TopEdgeMetricBaseline
+	TopEdgeMetricBounds
+)
+
+type BottomEdge interface { isBottomEdge() }
+
+type BottomEdgeMetric struct { V BottomEdgeMetric }
+type BottomEdgeLength struct { V Length }
+
+func (BottomEdgeMetric) isBottomEdge() {}
+func (BottomEdgeLength) isBottomEdge() {}
 
 type BottomEdgeMetric int
+
+const (
+	BottomEdgeMetricBaseline BottomEdgeMetric = iota
+	BottomEdgeMetricDescender
+	BottomEdgeMetricBounds
+)
 
 type TextDir struct {
 	Field0 Smart
@@ -41,7 +74,17 @@ type StylisticSets struct {
 
 type NumberType int
 
+const (
+	NumberTypeLining NumberType = iota
+	NumberTypeOldStyle
+)
+
 type NumberWidth int
+
+const (
+	NumberWidthProportional NumberWidth = iota
+	NumberWidthTabular
+)
 
 type FontFeatures struct {
 	Field0 []interface{}
@@ -57,9 +100,9 @@ type WeightDelta struct {
 
 type Costs struct {
 	HyphenationField *Ratio
-	RuntField        *Ratio
-	WidowField       *Ratio
-	OrphanField      *Ratio
+	RuntField *Ratio
+	WidowField *Ratio
+	OrphanField *Ratio
 }
 
 type PackedText struct{}
@@ -80,8 +123,6 @@ func (r Costs) Widow() Ratio { panic("unimplemented") }
 
 func (r Costs) Orphan() Ratio { panic("unimplemented") }
 
-func (r Covers) AsRegex() Regex { panic("unimplemented") }
-
 func (r FontFamily) New(string string) FontFamily { panic("unimplemented") }
 
 func (r FontFamily) WithCoverage(string string, covers *Covers) FontFamily { panic("unimplemented") }
@@ -90,7 +131,7 @@ func (r FontFamily) AsStr() string { panic("unimplemented") }
 
 func (r FontFamily) Covers() *Regex { panic("unimplemented") }
 
-func (r FontList) New(fonts []FontFamily) StrResult { panic("unimplemented") }
+func (r FontList) New(fonts []FontFamily) (FontList, error) { panic("unimplemented") }
 
 func (r PackedText) PlainText(text string) {}
 

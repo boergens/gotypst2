@@ -1,13 +1,21 @@
 package layout
 
+
 type Corners struct {
-	TopLeft     interface{}
-	TopRight    interface{}
+	TopLeft interface{}
+	TopRight interface{}
 	BottomRight interface{}
-	BottomLeft  interface{}
+	BottomLeft interface{}
 }
 
 type Corner int
+
+const (
+	CornerTopLeft Corner = iota
+	CornerTopRight
+	CornerBottomRight
+	CornerBottomLeft
+)
 
 func (r Corner) Inv() Corner { panic("unimplemented") }
 
@@ -19,9 +27,7 @@ func (r Corner) SideCw() Side { panic("unimplemented") }
 
 func (r Corner) SideCcw() Side { panic("unimplemented") }
 
-func (r Corners) New(topLeft interface{}, topRight interface{}, bottomRight interface{}, bottomLeft interface{}) Corners {
-	panic("unimplemented")
-}
+func (r Corners) New(topLeft interface{}, topRight interface{}, bottomRight interface{}, bottomLeft interface{}) Corners { panic("unimplemented") }
 
 func (r Corners) Splat(value interface{}) Corners { panic("unimplemented") }
 
@@ -37,4 +43,4 @@ func (r Corners) UnwrapOrDefault() Corners { panic("unimplemented") }
 
 func (r Corners) GetRef(corner Corner) interface{} { panic("unimplemented") }
 
-func (r Corners) GetMut(corner Corner) interface{} { panic("unimplemented") }
+func (r *Corners) GetMut(corner Corner) interface{} { panic("unimplemented") }

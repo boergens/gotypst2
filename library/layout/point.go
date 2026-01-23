@@ -1,5 +1,6 @@
 package layout
 
+
 type Point struct {
 	X Abs
 	Y Abs
@@ -37,7 +38,7 @@ func (r Point) IsFinite() bool { panic("unimplemented") }
 
 func (r Point) GetRef(axis Axis) Abs { panic("unimplemented") }
 
-func (r Point) GetMut(axis Axis) Abs { panic("unimplemented") }
+func (r *Point) GetMut(axis Axis) Abs { panic("unimplemented") }
 
 func (r Point) Neg() Point { panic("unimplemented") }
 
@@ -49,10 +50,10 @@ func (r Point) Mul(other float64) Point { panic("unimplemented") }
 
 func (r Point) Div(other float64) Point { panic("unimplemented") }
 
-func (r Point) AddAssign(other Point) {}
+func (r *Point) AddAssign(other Point) {}
 
-func (r Point) SubAssign(other Point) {}
+func (r *Point) SubAssign(other Point) {}
 
-func (r Point) MulAssign(other float64) {}
+func (r *Point) MulAssign(other float64) {}
 
-func (r Point) DivAssign(other float64) {}
+func (r *Point) DivAssign(other float64) {}

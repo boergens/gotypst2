@@ -1,5 +1,6 @@
 package math
 
+
 type LrElem struct {
 	Size Settable
 	Body Content
@@ -18,6 +19,7 @@ type Floor struct{}
 type Norm struct{}
 
 type Round struct{}
+
 
 var DELIMSHORTFALL = 0
 
@@ -41,7 +43,7 @@ func (r Floor) Data() NativeFuncData { panic("unimplemented") }
 
 func (r LrElem) New(body Content) LrElem { panic("unimplemented") }
 
-func (r LrElem) WithSize(size Rel) LrElem { panic("unimplemented") }
+func (r *LrElem) WithSize(size Rel) LrElem { panic("unimplemented") }
 
 func (r MidElem) New(body Content) MidElem { panic("unimplemented") }
 

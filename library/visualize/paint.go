@@ -1,11 +1,12 @@
 package visualize
 
-type Paint int
 
-func (r Paint) UnwrapSolid() Color { panic("unimplemented") }
+type Paint interface { isPaint() }
 
-func (r Paint) Relative() Smart { panic("unimplemented") }
+type PaintSolid struct { V Color }
+type PaintGradient struct { V Gradient }
+type PaintTiling struct { V Tiling }
 
-func (r Paint) AsDecoration() Paint { panic("unimplemented") }
-
-func (r Paint) Repr() string { panic("unimplemented") }
+func (PaintSolid) isPaint() {}
+func (PaintGradient) isPaint() {}
+func (PaintTiling) isPaint() {}

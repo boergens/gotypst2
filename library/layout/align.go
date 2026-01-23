@@ -1,47 +1,75 @@
 package layout
 
+
 type AlignElem struct {
 	Alignment Settable
-	Body      Content
+	Body Content
 }
 
-type Alignment int
+type Alignment interface { isAlignment() }
 
-type FixAlignment interface{}
+type AlignmentH struct { V HAlignment }
+type AlignmentV struct { V VAlignment }
+type AlignmentBoth struct {
+	V0 HAlignment
+	V1 VAlignment
+}
+
+func (AlignmentH) isAlignment() {}
+func (AlignmentV) isAlignment() {}
+func (AlignmentBoth) isAlignment() {}
+
+type FixAlignment interface {
+	Fix(dir Dir) FixedAlignment
+}
 
 type HAlignment int
 
+const (
+	HAlignmentStart HAlignment = iota
+	HAlignmentLeft
+	HAlignmentCenter
+	HAlignmentRight
+	HAlignmentEnd
+)
+
 type OuterHAlignment int
+
+const (
+	OuterHAlignmentStart OuterHAlignment = iota
+	OuterHAlignmentLeft
+	OuterHAlignmentRight
+	OuterHAlignmentEnd
+)
 
 type VAlignment int
 
+const (
+	VAlignmentTop VAlignment = iota
+	VAlignmentHorizon
+	VAlignmentBottom
+)
+
 type OuterVAlignment int
+
+const (
+	OuterVAlignmentTop OuterVAlignment = iota
+	OuterVAlignmentBottom
+)
 
 type SpecificAlignment int
 
 type FixedAlignment int
 
+const (
+	FixedAlignmentStart FixedAlignment = iota
+	FixedAlignmentCenter
+	FixedAlignmentEnd
+)
+
 func (r AlignElem) New(body Content) AlignElem { panic("unimplemented") }
 
-func (r AlignElem) WithAlignment(alignment Alignment) AlignElem { panic("unimplemented") }
-
-func (r Alignment) X() *HAlignment { panic("unimplemented") }
-
-func (r Alignment) Y() *VAlignment { panic("unimplemented") }
-
-func (r Alignment) Fix(textDir Dir) Axes { panic("unimplemented") }
-
-func (r Alignment) Axis() *Axis { panic("unimplemented") }
-
-func (r Alignment) Inv() Alignment { panic("unimplemented") }
-
-func (r Alignment) Constructor() *NativeFuncData { panic("unimplemented") }
-
-func (r Alignment) Scope() Scope { panic("unimplemented") }
-
-func (r Alignment) Add(rhs Alignment) Output { panic("unimplemented") }
-
-func (r Alignment) Repr() string { panic("unimplemented") }
+func (r *AlignElem) WithAlignment(alignment Alignment) AlignElem { panic("unimplemented") }
 
 func (r FixedAlignment) Position(extent Abs) Abs { panic("unimplemented") }
 
@@ -58,12 +86,6 @@ func (r HAlignment) Add(rhs VAlignment) Output { panic("unimplemented") }
 func (r OuterHAlignment) Fix(dir Dir) FixedAlignment { panic("unimplemented") }
 
 func (r OuterVAlignment) Fix(p0 Dir) FixedAlignment { panic("unimplemented") }
-
-func (r SpecificAlignment) X() interface{} { panic("unimplemented") }
-
-func (r SpecificAlignment) Y() interface{} { panic("unimplemented") }
-
-func (r SpecificAlignment) Fix(textDir Dir) Axes { panic("unimplemented") }
 
 func (r VAlignment) Inv() VAlignment { panic("unimplemented") }
 

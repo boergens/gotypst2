@@ -1,5 +1,6 @@
 package layout
 
+
 type Rel struct {
 	Rel Ratio
 	Abs interface{}
@@ -33,12 +34,12 @@ func (r Rel) Mul(other float64) Output { panic("unimplemented") }
 
 func (r Rel) Div(other float64) Output { panic("unimplemented") }
 
-func (r Rel) AddAssign(other Rel) {}
+func (r *Rel) AddAssign(other Rel) {}
 
-func (r Rel) SubAssign(other Rel) {}
+func (r *Rel) SubAssign(other Rel) {}
 
-func (r Rel) MulAssign(other float64) {}
+func (r *Rel) MulAssign(other float64) {}
 
-func (r Rel) DivAssign(other float64) {}
+func (r *Rel) DivAssign(other float64) {}
 
 func (r RelLength) TryDiv(other RelLength) *float64 { panic("unimplemented") }

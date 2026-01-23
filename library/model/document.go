@@ -1,5 +1,6 @@
 package model
 
+
 type DocumentElem struct{}
 
 type Author struct {
@@ -11,16 +12,16 @@ type Keywords struct {
 }
 
 type DocumentInfo struct {
-	Title       *string
-	Author      []string
+	Title *string
+	Author []string
 	Description *string
-	Keywords    []string
-	Date        Smart
-	Locale      Smart
+	Keywords []string
+	Date Smart
+	Locale Smart
 }
 
 func (r DocumentElem) New() DocumentElem { panic("unimplemented") }
 
-func (r DocumentInfo) Populate(styles Styles) {}
+func (r *DocumentInfo) Populate(styles Styles) {}
 
-func (r DocumentInfo) PopulateLocale(styles Styles) {}
+func (r *DocumentInfo) PopulateLocale(styles Styles) {}

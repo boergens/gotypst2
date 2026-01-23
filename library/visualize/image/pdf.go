@@ -1,5 +1,6 @@
 package image
 
+
 type PdfDocument struct {
 	Field0 PdfDocumentInner
 }

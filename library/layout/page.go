@@ -1,33 +1,39 @@
 package layout
 
+
 type PageElem struct{}
 
 type PagebreakElem struct {
-	Weak     Settable
-	To       Settable
+	Weak Settable
+	To Settable
 	Boundary Settable
 }
 
 type PagedDocument struct {
-	Pages        []Page
-	Info         DocumentInfo
+	Pages []Page
+	Info DocumentInfo
 	Introspector Introspector
 }
 
 type Page struct {
-	Frame      Frame
-	Fill       Smart
-	Numbering  *Numbering
+	Frame Frame
+	Fill Smart
+	Numbering *Numbering
 	Supplement Content
-	Number     uint64
+	Number uint64
 }
 
 type Margin struct {
-	Sides    Sides
+	Sides Sides
 	TwoSided *bool
 }
 
 type Binding int
+
+const (
+	BindingLeft Binding = iota
+	BindingRight
+)
 
 type PageRanges struct {
 	Field0 []PageRange
@@ -37,9 +43,14 @@ type PageRange int
 
 type Parity int
 
+const (
+	ParityEven Parity = iota
+	ParityOdd
+)
+
 type Paper struct {
-	Name        interface{}
-	WidthField  Scalar
+	Name interface{}
+	WidthField Scalar
 	HeightField Scalar
 }
 
@@ -61,11 +72,11 @@ func (r PageRanges) IncludesPageIndex(page uint) bool { panic("unimplemented") }
 
 func (r PagebreakElem) New() PagebreakElem { panic("unimplemented") }
 
-func (r PagebreakElem) WithWeak(weak bool) PagebreakElem { panic("unimplemented") }
+func (r *PagebreakElem) WithWeak(weak bool) PagebreakElem { panic("unimplemented") }
 
-func (r PagebreakElem) WithTo(to *Parity) PagebreakElem { panic("unimplemented") }
+func (r *PagebreakElem) WithTo(to *Parity) PagebreakElem { panic("unimplemented") }
 
-func (r PagebreakElem) WithBoundary(boundary bool) PagebreakElem { panic("unimplemented") }
+func (r *PagebreakElem) WithBoundary(boundary bool) PagebreakElem { panic("unimplemented") }
 
 func (r PagebreakElem) SharedWeak() interface{} { panic("unimplemented") }
 

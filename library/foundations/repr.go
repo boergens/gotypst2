@@ -1,6 +1,10 @@
 package foundations
 
-type Repr interface{}
+
+type Repr interface {
+	Repr() string
+}
+
 
 var MINUSSIGN = 0
 
@@ -8,9 +12,7 @@ func NewRepr(value Value) Str { panic("unimplemented") }
 
 func FormatIntWithBase(n int64, base int64) string { panic("unimplemented") }
 
-func FormatFloat(value float64, precision *uint8, forceSeparator bool, unit string) string {
-	panic("unimplemented")
-}
+func FormatFloat(value float64, precision *uint8, forceSeparator bool, unit string) string { panic("unimplemented") }
 
 func FormatFloatComponent(value float64) string { panic("unimplemented") }
 

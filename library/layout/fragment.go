@@ -1,5 +1,6 @@
 package layout
 
+
 type Fragment struct {
 	Field0 []Frame
 }
@@ -20,4 +21,4 @@ func (r Fragment) AsSlice() []Frame { panic("unimplemented") }
 
 func (r Fragment) Iter() Iter { panic("unimplemented") }
 
-func (r Fragment) IterMut() IterMut { panic("unimplemented") }
+func (r *Fragment) IterMut() IterMut { panic("unimplemented") }

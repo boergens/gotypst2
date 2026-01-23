@@ -1,5 +1,6 @@
 package layout
 
+
 type Ratio struct {
 	Field0 Scalar
 }
@@ -36,10 +37,10 @@ func (r Ratio) Mul(other Ratio) Ratio { panic("unimplemented") }
 
 func (r Ratio) Div(other Ratio) float64 { panic("unimplemented") }
 
-func (r Ratio) AddAssign(other Ratio) {}
+func (r *Ratio) AddAssign(other Ratio) {}
 
-func (r Ratio) SubAssign(other Ratio) {}
+func (r *Ratio) SubAssign(other Ratio) {}
 
-func (r Ratio) MulAssign(other Ratio) {}
+func (r *Ratio) MulAssign(other Ratio) {}
 
-func (r Ratio) DivAssign(other float64) {}
+func (r *Ratio) DivAssign(other float64) {}

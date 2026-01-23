@@ -1,13 +1,21 @@
 package layout
 
+
 type Sides struct {
-	Left   interface{}
-	Top    interface{}
-	Right  interface{}
+	Left interface{}
+	Top interface{}
+	Right interface{}
 	Bottom interface{}
 }
 
 type Side int
+
+const (
+	SideLeft Side = iota
+	SideTop
+	SideRight
+	SideBottom
+)
 
 func (r Side) Inv() Side { panic("unimplemented") }
 
@@ -21,9 +29,7 @@ func (r Side) EndCorner() Corner { panic("unimplemented") }
 
 func (r Side) Axis() Axis { panic("unimplemented") }
 
-func (r Sides) New(left interface{}, top interface{}, right interface{}, bottom interface{}) Sides {
-	panic("unimplemented")
-}
+func (r Sides) New(left interface{}, top interface{}, right interface{}, bottom interface{}) Sides { panic("unimplemented") }
 
 func (r Sides) Splat(value interface{}) Sides { panic("unimplemented") }
 
@@ -51,4 +57,4 @@ func (r Sides) IsZero() bool { panic("unimplemented") }
 
 func (r Sides) GetRef(side Side) interface{} { panic("unimplemented") }
 
-func (r Sides) GetMut(side Side) interface{} { panic("unimplemented") }
+func (r *Sides) GetMut(side Side) interface{} { panic("unimplemented") }

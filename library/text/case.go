@@ -1,8 +1,20 @@
 package text
 
-type Caseable int
+
+type Caseable interface { isCaseable() }
+
+type CaseableStr struct { V Str }
+type CaseableContent struct { V Content }
+
+func (CaseableStr) isCaseable() {}
+func (CaseableContent) isCaseable() {}
 
 type Case int
+
+const (
+	CaseLower Case = iota
+	CaseUpper
+)
 
 type Lower struct{}
 

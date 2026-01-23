@@ -1,5 +1,6 @@
 package model
 
+
 type EmphElem struct {
 	Body Content
 }

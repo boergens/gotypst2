@@ -1,14 +1,17 @@
 package foundations
 
-type PathOrStr int
+
+type PathOrStr interface { isPathOrStr() }
+
+type PathOrStrPath struct { V RootedPath }
+type PathOrStrStr struct { V Str }
+
+func (PathOrStrPath) isPathOrStr() {}
+func (PathOrStrStr) isPathOrStr() {}
 
 type RootedPath struct{}
 
-func (r PathOrStr) Resolve(within FileId) HintedStrResult { panic("unimplemented") }
-
-func (r PathOrStr) ResolveIfSome(within *FileId) HintedStrResult { panic("unimplemented") }
-
-func (r RootedPath) Construct(path Spanned) SourceResult { panic("unimplemented") }
+func (r RootedPath) Construct(path Spanned) (RootedPath, error) { panic("unimplemented") }
 
 func (r RootedPath) Constructor() *NativeFuncData { panic("unimplemented") }
 

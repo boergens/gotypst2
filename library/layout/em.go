@@ -1,5 +1,6 @@
 package layout
 
+
 type Em struct {
 	Field0 Scalar
 }
@@ -36,12 +37,12 @@ func (r Em) Mul(other float64) Em { panic("unimplemented") }
 
 func (r Em) Div(other float64) Em { panic("unimplemented") }
 
-func (r Em) AddAssign(other Em) {}
+func (r *Em) AddAssign(other Em) {}
 
-func (r Em) SubAssign(other Em) {}
+func (r *Em) SubAssign(other Em) {}
 
-func (r Em) MulAssign(other float64) {}
+func (r *Em) MulAssign(other float64) {}
 
-func (r Em) DivAssign(other float64) {}
+func (r *Em) DivAssign(other float64) {}
 
 func (r Em) Sum(iter interface{}) Em { panic("unimplemented") }

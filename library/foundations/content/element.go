@@ -1,25 +1,38 @@
 package content
 
+
 type Element struct {
 	Field0 Static
 }
 
 type LazyElementStore struct {
-	Scope  OnceLock
+	Scope OnceLock
 	Params OnceLock
 }
 
-type NativeElement interface{}
+type NativeElement interface {
+	Pack() Content
+}
 
-type Construct interface{}
+type Construct interface {
+	Construct(engine Engine, args Args) (Content, error)
+}
 
-type Set interface{}
+type Set interface {
+	Set(engine Engine, args Args) (Styles, error)
+}
 
-type Synthesize interface{}
+type Synthesize interface {
+	Synthesize(engine Engine, styles StyleChain) error
+}
 
-type ShowSet interface{}
+type ShowSet interface {
+	ShowSet(styles StyleChain) Styles
+}
 
-type PlainText interface{}
+type PlainText interface {
+	PlainText(text string)
+}
 
 func (r Element) Of() Element { panic("unimplemented") }
 
@@ -33,9 +46,9 @@ func (r Element) Docs() interface{} { panic("unimplemented") }
 
 func (r Element) Keywords() []interface{} { panic("unimplemented") }
 
-func (r Element) Construct(engine Engine, args Args) SourceResult { panic("unimplemented") }
+func (r Element) Construct(engine Engine, args Args) (Content, error) { panic("unimplemented") }
 
-func (r Element) Set(engine Engine, args Args) SourceResult { panic("unimplemented") }
+func (r Element) Set(engine Engine, args Args) (Styles, error) { panic("unimplemented") }
 
 func (r Element) Can() bool { panic("unimplemented") }
 

@@ -1,5 +1,6 @@
 package layout
 
+
 type Rect struct {
 	Min Point
 	Max Point

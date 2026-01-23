@@ -1,5 +1,6 @@
 package pdf
 
+
 type ArtifactElem struct {
 	Kind Settable
 	Body Content
@@ -7,16 +8,58 @@ type ArtifactElem struct {
 
 type ArtifactKind int
 
-type TableCellKind int
+const (
+	ArtifactKindHeader ArtifactKind = iota
+	ArtifactKindFooter
+	ArtifactKindPage
+	ArtifactKindOther
+)
+
+type TableCellKind interface { isTableCellKind() }
+
+type TableCellKindHeader struct {
+	V0 NonZeroU32
+	V1 TableHeaderScope
+}
+type TableCellKindFooter struct{}
+type TableCellKindData struct{}
+
+func (TableCellKindHeader) isTableCellKind() {}
+func (TableCellKindFooter) isTableCellKind() {}
+func (TableCellKindData) isTableCellKind() {}
 
 type TableHeaderScope int
+
+const (
+	TableHeaderScopeBoth TableHeaderScope = iota
+	TableHeaderScopeColumn
+	TableHeaderScopeRow
+)
 
 type PdfMarkerTag struct {
 	Body Content
 	Kind PdfMarkerTagKind
 }
 
-type PdfMarkerTagKind int
+type PdfMarkerTagKind interface { isPdfMarkerTagKind() }
+
+type PdfMarkerTagKindOutlineBody struct{}
+type PdfMarkerTagKindBibliography struct { V bool }
+type PdfMarkerTagKindBibEntry struct{}
+type PdfMarkerTagKindListItemLabel struct{}
+type PdfMarkerTagKindListItemBody struct{}
+type PdfMarkerTagKindTermsItemLabel struct{}
+type PdfMarkerTagKindTermsItemBody struct{}
+type PdfMarkerTagKindLabel struct{}
+
+func (PdfMarkerTagKindOutlineBody) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindBibliography) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindBibEntry) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindListItemLabel) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindListItemBody) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindTermsItemLabel) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindTermsItemBody) isPdfMarkerTagKind() {}
+func (PdfMarkerTagKindLabel) isPdfMarkerTagKind() {}
 
 type DataCell struct{}
 
@@ -26,15 +69,13 @@ type TableSummary struct{}
 
 func NewTableSummary(summary *string, table TableElem) Content { panic("unimplemented") }
 
-func NewHeaderCell(level NonZeroU32, scope TableHeaderScope, cell TableCell) Content {
-	panic("unimplemented")
-}
+func NewHeaderCell(level NonZeroU32, scope TableHeaderScope, cell TableCell) Content { panic("unimplemented") }
 
 func NewDataCell(cell TableCell) Content { panic("unimplemented") }
 
 func (r ArtifactElem) New(body Content) ArtifactElem { panic("unimplemented") }
 
-func (r ArtifactElem) WithKind(kind ArtifactKind) ArtifactElem { panic("unimplemented") }
+func (r *ArtifactElem) WithKind(kind ArtifactKind) ArtifactElem { panic("unimplemented") }
 
 func (r DataCell) Data() NativeFuncData { panic("unimplemented") }
 

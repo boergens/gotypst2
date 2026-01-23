@@ -1,6 +1,14 @@
 package layout
 
+
 type Dir int
+
+const (
+	DirLTR Dir = iota
+	DirRTL
+	DirTTB
+	DirBTT
+)
 
 func (r Dir) IsPositive() bool { panic("unimplemented") }
 

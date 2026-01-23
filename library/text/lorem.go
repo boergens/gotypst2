@@ -1,5 +1,6 @@
 package text
 
+
 type Lorem struct{}
 
 func NewLorem(words uint) Str { panic("unimplemented") }

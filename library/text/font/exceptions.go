@@ -1,9 +1,10 @@
 package font
 
+
 type Exception struct {
-	Family  interface{}
-	Style   *FontStyle
-	Weight  *FontWeight
+	Family interface{}
+	Style *FontStyle
+	Weight *FontWeight
 	Stretch *FontStretch
 }
 

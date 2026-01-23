@@ -1,10 +1,18 @@
 package layout
 
+
 type Abs struct {
 	Field0 Scalar
 }
 
 type AbsUnit int
+
+const (
+	AbsUnitPt AbsUnit = iota
+	AbsUnitMm
+	AbsUnitCm
+	AbsUnitIn
+)
 
 type F64 struct{}
 
@@ -42,11 +50,11 @@ func (r Abs) Abs() Abs { panic("unimplemented") }
 
 func (r Abs) Min(other Abs) Abs { panic("unimplemented") }
 
-func (r Abs) SetMin(other Abs) {}
+func (r *Abs) SetMin(other Abs) {}
 
 func (r Abs) Max(other Abs) Abs { panic("unimplemented") }
 
-func (r Abs) SetMax(other Abs) {}
+func (r *Abs) SetMax(other Abs) {}
 
 func (r Abs) Fits(other Abs) bool { panic("unimplemented") }
 
@@ -70,13 +78,13 @@ func (r Abs) Mul(other float64) Abs { panic("unimplemented") }
 
 func (r Abs) Div(other float64) Abs { panic("unimplemented") }
 
-func (r Abs) AddAssign(other Abs) {}
+func (r *Abs) AddAssign(other Abs) {}
 
-func (r Abs) SubAssign(other Abs) {}
+func (r *Abs) SubAssign(other Abs) {}
 
-func (r Abs) MulAssign(other float64) {}
+func (r *Abs) MulAssign(other float64) {}
 
-func (r Abs) DivAssign(other float64) {}
+func (r *Abs) DivAssign(other float64) {}
 
 func (r Abs) Rem(other Abs) Output { panic("unimplemented") }
 

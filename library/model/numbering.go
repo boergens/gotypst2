@@ -1,26 +1,52 @@
 package model
 
-type Numbering int
+
+type Numbering interface { isNumbering() }
+
+type NumberingPattern struct { V NumberingPattern }
+type NumberingFunc struct { V Func }
+
+func (NumberingPattern) isNumbering() {}
+func (NumberingFunc) isNumbering() {}
 
 type NumberingPattern struct {
 	PiecesField []interface{}
-	Suffix      string
-	Trimmed     bool
+	Suffix string
+	Trimmed bool
 }
 
 type NumberingKind int
 
-func NewNumbering(engine Engine, context Tracked, numbering Numbering, numbers []uint64) SourceResult {
-	panic("unimplemented")
-}
+const (
+	NumberingKindArabic NumberingKind = iota
+	NumberingKindLowerLatin
+	NumberingKindUpperLatin
+	NumberingKindLowerRoman
+	NumberingKindUpperRoman
+	NumberingKindLowerGreek
+	NumberingKindUpperGreek
+	NumberingKindSymbol
+	NumberingKindHebrew
+	NumberingKindLowerSimplifiedChinese
+	NumberingKindUpperSimplifiedChinese
+	NumberingKindLowerTraditionalChinese
+	NumberingKindUpperTraditionalChinese
+	NumberingKindHiraganaAiueo
+	NumberingKindHiraganaIroha
+	NumberingKindKatakanaAiueo
+	NumberingKindKatakanaIroha
+	NumberingKindKoreanJamo
+	NumberingKindKoreanSyllable
+	NumberingKindEasternArabic
+	NumberingKindEasternArabicPersian
+	NumberingKindDevanagariNumber
+	NumberingKindBengaliNumber
+	NumberingKindBengaliLetter
+	NumberingKindCircledNumber
+	NumberingKindDoubleCircledNumber
+)
 
-func (r Numbering) Data() NativeFuncData { panic("unimplemented") }
-
-func (r Numbering) Apply(engine Engine, context Tracked, numbers []uint64) SourceResult {
-	panic("unimplemented")
-}
-
-func (r Numbering) Trimmed() Numbering { panic("unimplemented") }
+func NewNumbering(engine Engine, context Tracked, numbering Numbering, numbers []uint64) (Value, error) { panic("unimplemented") }
 
 func (r NumberingKind) FromChar(c rune) *NumberingKind { panic("unimplemented") }
 

@@ -1,6 +1,14 @@
 package math
 
+
 type MathSize int
+
+const (
+	MathSizeScriptScript MathSize = iota
+	MathSizeScript
+	MathSizeText
+	MathSizeDisplay
+)
 
 type Bb struct{}
 

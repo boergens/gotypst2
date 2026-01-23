@@ -1,5 +1,6 @@
 package layout
 
+
 type HideElem struct {
 	Body Content
 }

@@ -1,7 +1,8 @@
 package text
 
+
 type Locale struct {
-	Lang   Lang
+	Lang Lang
 	Region *Region
 }
 
@@ -19,7 +20,10 @@ type WritingScript struct {
 	Field1 uint8
 }
 
-type LocalName interface{}
+type LocalName interface {
+	LocalName(lang Lang, region *Region) interface{}
+	LocalNameIn(styles StyleChain) interface{}
+}
 
 func LocalizedStr(lang Lang, region *Region, key string) interface{} { panic("unimplemented") }
 

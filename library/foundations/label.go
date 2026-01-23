@@ -1,5 +1,6 @@
 package foundations
 
+
 type Label struct {
 	Field0 PicoStr
 }
@@ -12,7 +13,7 @@ func (r Label) Resolve() ResolvedPicoStr { panic("unimplemented") }
 
 func (r Label) IntoInner() PicoStr { panic("unimplemented") }
 
-func (r Label) Construct(name Str) StrResult { panic("unimplemented") }
+func (r Label) Construct(name Str) (Label, error) { panic("unimplemented") }
 
 func (r Label) Constructor() *NativeFuncData { panic("unimplemented") }
 

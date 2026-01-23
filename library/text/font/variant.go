@@ -1,12 +1,19 @@
 package font
 
+
 type FontVariant struct {
-	Style   FontStyle
-	Weight  FontWeight
+	Style FontStyle
+	Weight FontWeight
 	Stretch FontStretch
 }
 
 type FontStyle int
+
+const (
+	FontStyleNormal FontStyle = iota
+	FontStyleItalic
+	FontStyleOblique
+)
 
 type FontWeight struct {
 	Field0 uint16
@@ -30,9 +37,7 @@ func (r FontStretch) Repr() string { panic("unimplemented") }
 
 func (r FontStyle) Distance(other FontStyle) uint16 { panic("unimplemented") }
 
-func (r FontVariant) New(style FontStyle, weight FontWeight, stretch FontStretch) FontVariant {
-	panic("unimplemented")
-}
+func (r FontVariant) New(style FontStyle, weight FontWeight, stretch FontStretch) FontVariant { panic("unimplemented") }
 
 func (r FontWeight) FromNumber(weight uint16) FontWeight { panic("unimplemented") }
 

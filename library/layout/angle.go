@@ -1,12 +1,25 @@
 package layout
 
+
 type Angle struct {
 	Field0 Scalar
 }
 
 type AngleUnit int
 
+const (
+	AngleUnitRad AngleUnit = iota
+	AngleUnitDeg
+)
+
 type Quadrant int
+
+const (
+	QuadrantFirst Quadrant = iota
+	QuadrantSecond
+	QuadrantThird
+	QuadrantFourth
+)
 
 func (r Angle) Zero() Angle { panic("unimplemented") }
 
@@ -66,12 +79,12 @@ func (r Angle) Mul(other float64) Angle { panic("unimplemented") }
 
 func (r Angle) Div(other Angle) float64 { panic("unimplemented") }
 
-func (r Angle) AddAssign(other Angle) {}
+func (r *Angle) AddAssign(other Angle) {}
 
-func (r Angle) SubAssign(other Angle) {}
+func (r *Angle) SubAssign(other Angle) {}
 
-func (r Angle) MulAssign(other float64) {}
+func (r *Angle) MulAssign(other float64) {}
 
-func (r Angle) DivAssign(other float64) {}
+func (r *Angle) DivAssign(other float64) {}
 
 func (r Angle) Sum(iter interface{}) Angle { panic("unimplemented") }

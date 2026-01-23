@@ -1,5 +1,6 @@
 package layout
 
+
 type Size int
 
 func (r Size) Zero() Size { panic("unimplemented") }
@@ -22,10 +23,10 @@ func (r Size) Mul(other float64) Size { panic("unimplemented") }
 
 func (r Size) Div(other float64) Size { panic("unimplemented") }
 
-func (r Size) SubAssign(other Size) {}
+func (r *Size) SubAssign(other Size) {}
 
-func (r Size) AddAssign(other Size) {}
+func (r *Size) AddAssign(other Size) {}
 
-func (r Size) MulAssign(other float64) {}
+func (r *Size) MulAssign(other float64) {}
 
-func (r Size) DivAssign(other float64) {}
+func (r *Size) DivAssign(other float64) {}

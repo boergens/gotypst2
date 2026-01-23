@@ -1,14 +1,15 @@
 package font
 
+
 type FontBook struct {
 	FamiliesField map[string][]uint
-	Infos         []FontInfo
+	Infos []FontInfo
 }
 
 type FontInfo struct {
-	Family   string
-	Variant  FontVariant
-	Flags    FontFlags
+	Family string
+	Variant FontVariant
+	Flags FontFlags
 	Coverage Coverage
 }
 
@@ -36,7 +37,7 @@ func (r FontBook) FromInfos(infos ImplIntoIterator) FontBook { panic("unimplemen
 
 func (r FontBook) FromFonts(fonts ImplIntoIterator) FontBook { panic("unimplemented") }
 
-func (r FontBook) Push(info FontInfo) {}
+func (r *FontBook) Push(info FontInfo) {}
 
 func (r FontBook) Info(index uint) *FontInfo { panic("unimplemented") }
 
@@ -48,9 +49,7 @@ func (r FontBook) Select(family string, variant FontVariant) *uint { panic("unim
 
 func (r FontBook) SelectFamily(family string) ImplIterator { panic("unimplemented") }
 
-func (r FontBook) SelectFallback(like *FontInfo, variant FontVariant, text string) *uint {
-	panic("unimplemented")
-}
+func (r FontBook) SelectFallback(like *FontInfo, variant FontVariant, text string) *uint { panic("unimplemented") }
 
 func (r FontFlags) Bits() uint32 { panic("unimplemented") }
 
@@ -74,13 +73,13 @@ func (r FontFlags) Intersects(other FontFlags) bool { panic("unimplemented") }
 
 func (r FontFlags) Contains(other FontFlags) bool { panic("unimplemented") }
 
-func (r FontFlags) Insert(other FontFlags) {}
+func (r *FontFlags) Insert(other FontFlags) {}
 
-func (r FontFlags) Remove(other FontFlags) {}
+func (r *FontFlags) Remove(other FontFlags) {}
 
-func (r FontFlags) Toggle(other FontFlags) {}
+func (r *FontFlags) Toggle(other FontFlags) {}
 
-func (r FontFlags) Set(other FontFlags, value bool) {}
+func (r *FontFlags) Set(other FontFlags, value bool) {}
 
 func (r FontFlags) Intersection(other FontFlags) FontFlags { panic("unimplemented") }
 
@@ -96,23 +95,23 @@ func (r FontFlags) Fmt(f Formatter) Result { panic("unimplemented") }
 
 func (r FontFlags) Bitor(other FontFlags) FontFlags { panic("unimplemented") }
 
-func (r FontFlags) BitorAssign(other FontFlags) {}
+func (r *FontFlags) BitorAssign(other FontFlags) {}
 
 func (r FontFlags) Bitxor(other FontFlags) FontFlags { panic("unimplemented") }
 
-func (r FontFlags) BitxorAssign(other FontFlags) {}
+func (r *FontFlags) BitxorAssign(other FontFlags) {}
 
 func (r FontFlags) Bitand(other FontFlags) FontFlags { panic("unimplemented") }
 
-func (r FontFlags) BitandAssign(other FontFlags) {}
+func (r *FontFlags) BitandAssign(other FontFlags) {}
 
 func (r FontFlags) Sub(other FontFlags) FontFlags { panic("unimplemented") }
 
-func (r FontFlags) SubAssign(other FontFlags) {}
+func (r *FontFlags) SubAssign(other FontFlags) {}
 
 func (r FontFlags) Not() FontFlags { panic("unimplemented") }
 
-func (r FontFlags) Extend(iterator interface{}) {}
+func (r *FontFlags) Extend(iterator interface{}) {}
 
 func (r FontFlags) Iter() Iter { panic("unimplemented") }
 
@@ -148,25 +147,21 @@ func (r InternalBitFlags) Intersects(other InternalBitFlags) bool { panic("unimp
 
 func (r InternalBitFlags) Contains(other InternalBitFlags) bool { panic("unimplemented") }
 
-func (r InternalBitFlags) Insert(other InternalBitFlags) {}
+func (r *InternalBitFlags) Insert(other InternalBitFlags) {}
 
-func (r InternalBitFlags) Remove(other InternalBitFlags) {}
+func (r *InternalBitFlags) Remove(other InternalBitFlags) {}
 
-func (r InternalBitFlags) Toggle(other InternalBitFlags) {}
+func (r *InternalBitFlags) Toggle(other InternalBitFlags) {}
 
-func (r InternalBitFlags) Set(other InternalBitFlags, value bool) {}
+func (r *InternalBitFlags) Set(other InternalBitFlags, value bool) {}
 
-func (r InternalBitFlags) Intersection(other InternalBitFlags) InternalBitFlags {
-	panic("unimplemented")
-}
+func (r InternalBitFlags) Intersection(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
 func (r InternalBitFlags) Union(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
 func (r InternalBitFlags) Difference(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
-func (r InternalBitFlags) SymmetricDifference(other InternalBitFlags) InternalBitFlags {
-	panic("unimplemented")
-}
+func (r InternalBitFlags) SymmetricDifference(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
 func (r InternalBitFlags) Complement() InternalBitFlags { panic("unimplemented") }
 
@@ -174,26 +169,26 @@ func (r InternalBitFlags) Fmt(f Formatter) Result { panic("unimplemented") }
 
 func (r InternalBitFlags) Bitor(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
-func (r InternalBitFlags) BitorAssign(other InternalBitFlags) {}
+func (r *InternalBitFlags) BitorAssign(other InternalBitFlags) {}
 
 func (r InternalBitFlags) Bitxor(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
-func (r InternalBitFlags) BitxorAssign(other InternalBitFlags) {}
+func (r *InternalBitFlags) BitxorAssign(other InternalBitFlags) {}
 
 func (r InternalBitFlags) Bitand(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
-func (r InternalBitFlags) BitandAssign(other InternalBitFlags) {}
+func (r *InternalBitFlags) BitandAssign(other InternalBitFlags) {}
 
 func (r InternalBitFlags) Sub(other InternalBitFlags) InternalBitFlags { panic("unimplemented") }
 
-func (r InternalBitFlags) SubAssign(other InternalBitFlags) {}
+func (r *InternalBitFlags) SubAssign(other InternalBitFlags) {}
 
 func (r InternalBitFlags) Not() InternalBitFlags { panic("unimplemented") }
 
-func (r InternalBitFlags) Extend(iterator interface{}) {}
+func (r *InternalBitFlags) Extend(iterator interface{}) {}
 
 func (r InternalBitFlags) Iter() Iter { panic("unimplemented") }
 
 func (r InternalBitFlags) IterNames() IterNames { panic("unimplemented") }
 
-func (r InternalBitFlags) BitsMut() uint32 { panic("unimplemented") }
+func (r *InternalBitFlags) BitsMut() uint32 { panic("unimplemented") }

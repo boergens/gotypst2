@@ -1,14 +1,37 @@
 package foundations
 
+
 type ToAbs struct {
 	Field0 Value
 }
 
-type Num int
+type Num interface { isNum() }
 
-type DecNum int
+type NumInt struct { V int64 }
+type NumFloat struct { V float64 }
 
-type AngleLike int
+func (NumInt) isNum() {}
+func (NumFloat) isNum() {}
+
+type DecNum interface { isDecNum() }
+
+type DecNumInt struct { V int64 }
+type DecNumFloat struct { V float64 }
+type DecNumDecimal struct { V Decimal }
+
+func (DecNumInt) isDecNum() {}
+func (DecNumFloat) isDecNum() {}
+func (DecNumDecimal) isDecNum() {}
+
+type AngleLike interface { isAngleLike() }
+
+type AngleLikeInt struct { V int64 }
+type AngleLikeFloat struct { V float64 }
+type AngleLikeAngle struct { V Angle }
+
+func (AngleLikeInt) isAngleLike() {}
+func (AngleLikeFloat) isAngleLike() {}
+func (AngleLikeAngle) isAngleLike() {}
 
 type Abs struct{}
 
@@ -88,13 +111,13 @@ func NewModule() Module { panic("unimplemented") }
 
 func NewAbs(value ToAbs) Value { panic("unimplemented") }
 
-func NewPow(span Span, base DecNum, exponent Spanned) SourceResult { panic("unimplemented") }
+func NewPow(span Span, base DecNum, exponent Spanned) (DecNum, error) { panic("unimplemented") }
 
-func NewExp(span Span, exponent Spanned) SourceResult { panic("unimplemented") }
+func NewExp(span Span, exponent Spanned) (float64, error) { panic("unimplemented") }
 
-func NewSqrt(value Spanned) SourceResult { panic("unimplemented") }
+func NewSqrt(value Spanned) (float64, error) { panic("unimplemented") }
 
-func NewRoot(radicand float64, index Spanned) SourceResult { panic("unimplemented") }
+func NewRoot(radicand float64, index Spanned) (float64, error) { panic("unimplemented") }
 
 func NewSin(angle AngleLike) float64 { panic("unimplemented") }
 
@@ -102,9 +125,9 @@ func NewCos(angle AngleLike) float64 { panic("unimplemented") }
 
 func NewTan(angle AngleLike) float64 { panic("unimplemented") }
 
-func NewAsin(value Spanned) SourceResult { panic("unimplemented") }
+func NewAsin(value Spanned) (Angle, error) { panic("unimplemented") }
 
-func NewAcos(value Spanned) SourceResult { panic("unimplemented") }
+func NewAcos(value Spanned) (Angle, error) { panic("unimplemented") }
 
 func NewAtan(value Num) Angle { panic("unimplemented") }
 
@@ -116,49 +139,49 @@ func NewCosh(value float64) float64 { panic("unimplemented") }
 
 func NewTanh(value float64) float64 { panic("unimplemented") }
 
-func NewLog(span Span, value Spanned, base Spanned) SourceResult { panic("unimplemented") }
+func NewLog(span Span, value Spanned, base Spanned) (float64, error) { panic("unimplemented") }
 
-func NewLn(span Span, value Spanned) SourceResult { panic("unimplemented") }
+func NewLn(span Span, value Spanned) (float64, error) { panic("unimplemented") }
 
-func NewFact(number uint64) StrResult { panic("unimplemented") }
+func NewFact(number uint64) (int64, error) { panic("unimplemented") }
 
-func NewPerm(base uint64, numbers uint64) StrResult { panic("unimplemented") }
+func NewPerm(base uint64, numbers uint64) (int64, error) { panic("unimplemented") }
 
-func NewBinom(n uint64, k uint64) StrResult { panic("unimplemented") }
+func NewBinom(n uint64, k uint64) (int64, error) { panic("unimplemented") }
 
-func NewGcd(a int64, b int64) StrResult { panic("unimplemented") }
+func NewGcd(a int64, b int64) (int64, error) { panic("unimplemented") }
 
-func NewLcm(a int64, b int64) StrResult { panic("unimplemented") }
+func NewLcm(a int64, b int64) (int64, error) { panic("unimplemented") }
 
-func NewFloor(value DecNum) StrResult { panic("unimplemented") }
+func NewFloor(value DecNum) (int64, error) { panic("unimplemented") }
 
-func NewCeil(value DecNum) StrResult { panic("unimplemented") }
+func NewCeil(value DecNum) (int64, error) { panic("unimplemented") }
 
-func NewTrunc(value DecNum) StrResult { panic("unimplemented") }
+func NewTrunc(value DecNum) (int64, error) { panic("unimplemented") }
 
 func NewFract(value DecNum) DecNum { panic("unimplemented") }
 
-func NewRound(value DecNum, digits int64) StrResult { panic("unimplemented") }
+func NewRound(value DecNum, digits int64) (DecNum, error) { panic("unimplemented") }
 
-func NewClamp(span Span, value DecNum, min DecNum, max Spanned) SourceResult { panic("unimplemented") }
+func NewClamp(span Span, value DecNum, min DecNum, max Spanned) (DecNum, error) { panic("unimplemented") }
 
-func NewMin(span Span, values []Spanned) SourceResult { panic("unimplemented") }
+func NewMin(span Span, values []Spanned) (Value, error) { panic("unimplemented") }
 
-func NewMax(span Span, values []Spanned) SourceResult { panic("unimplemented") }
+func NewMax(span Span, values []Spanned) (Value, error) { panic("unimplemented") }
 
 func NewEven(value int64) bool { panic("unimplemented") }
 
 func NewOdd(value int64) bool { panic("unimplemented") }
 
-func NewRem(span Span, dividend DecNum, divisor Spanned) SourceResult { panic("unimplemented") }
+func NewRem(span Span, dividend DecNum, divisor Spanned) (DecNum, error) { panic("unimplemented") }
 
-func NewDivEuclid(span Span, dividend DecNum, divisor Spanned) SourceResult { panic("unimplemented") }
+func NewDivEuclid(span Span, dividend DecNum, divisor Spanned) (DecNum, error) { panic("unimplemented") }
 
-func NewRemEuclid(span Span, dividend DecNum, divisor Spanned) SourceResult { panic("unimplemented") }
+func NewRemEuclid(span Span, dividend DecNum, divisor Spanned) (DecNum, error) { panic("unimplemented") }
 
-func NewQuo(span Span, dividend DecNum, divisor Spanned) SourceResult { panic("unimplemented") }
+func NewQuo(span Span, dividend DecNum, divisor Spanned) (int64, error) { panic("unimplemented") }
 
-func NewNorm(p Spanned, values []float64) SourceResult { panic("unimplemented") }
+func NewNorm(p Spanned, values []float64) (float64, error) { panic("unimplemented") }
 
 func (r Abs) Data() NativeFuncData { panic("unimplemented") }
 

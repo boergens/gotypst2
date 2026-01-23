@@ -1,5 +1,6 @@
 package layout
 
+
 type Fr struct {
 	Field0 Scalar
 }
@@ -30,12 +31,12 @@ func (r Fr) Mul(other float64) Fr { panic("unimplemented") }
 
 func (r Fr) Div(other Fr) float64 { panic("unimplemented") }
 
-func (r Fr) AddAssign(other Fr) {}
+func (r *Fr) AddAssign(other Fr) {}
 
-func (r Fr) SubAssign(other Fr) {}
+func (r *Fr) SubAssign(other Fr) {}
 
-func (r Fr) MulAssign(other float64) {}
+func (r *Fr) MulAssign(other float64) {}
 
-func (r Fr) DivAssign(other float64) {}
+func (r *Fr) DivAssign(other float64) {}
 
 func (r Fr) Sum(iter interface{}) Fr { panic("unimplemented") }

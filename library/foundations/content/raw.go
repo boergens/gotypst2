@@ -1,7 +1,8 @@
 package content
 
+
 type RawContent struct {
-	Ptr  NonNull
+	Ptr NonNull
 	Elem Element
 	Span Span
 }

@@ -1,16 +1,17 @@
 package layout
 
+
 type Region struct {
-	Size   Size
+	Size Size
 	Expand Axes
 }
 
 type Regions struct {
-	Size    Size
-	Expand  Axes
-	Full    Abs
+	Size Size
+	Expand Axes
+	Full Abs
 	Backlog []Abs
-	Last    *Abs
+	Last *Abs
 }
 
 func (r Region) New(size Size, expand Axes) Region { panic("unimplemented") }
@@ -27,6 +28,6 @@ func (r Regions) MayBreak() bool { panic("unimplemented") }
 
 func (r Regions) MayProgress() bool { panic("unimplemented") }
 
-func (r Regions) Next() {}
+func (r *Regions) Next() {}
 
 func (r Regions) Iter() ImplIterator { panic("unimplemented") }

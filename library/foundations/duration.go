@@ -1,5 +1,6 @@
 package foundations
 
+
 type Duration struct {
 	Field0 Duration
 }
@@ -8,9 +9,7 @@ func (r Duration) IsZero() bool { panic("unimplemented") }
 
 func (r Duration) Decompose() [5]int64 { panic("unimplemented") }
 
-func (r Duration) Construct(seconds int64, minutes int64, hours int64, days int64, weeks int64) Duration {
-	panic("unimplemented")
-}
+func (r Duration) Construct(seconds int64, minutes int64, hours int64, days int64, weeks int64) Duration { panic("unimplemented") }
 
 func (r Duration) Seconds() float64 { panic("unimplemented") }
 

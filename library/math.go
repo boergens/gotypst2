@@ -1,22 +1,30 @@
 package library
 
+
 type Mathy interface{}
 
 type AlignPointElem struct{}
 
 type ClassElem struct {
 	Class MathClass
-	Body  Content
+	Body Content
 }
 
 type LeftRightAlternator int
 
+const (
+	LeftRightAlternatorNone LeftRightAlternator = iota
+	LeftRightAlternatorLeft
+	LeftRightAlternatorRight
+)
+
+
 var (
-	THIN   = 0
+	THIN = 0
 	MEDIUM = 0
-	THICK  = 0
-	QUAD   = 0
-	WIDE   = 0
+	THICK = 0
+	QUAD = 0
+	WIDE = 0
 )
 
 func Module() Module { panic("unimplemented") }

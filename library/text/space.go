@@ -1,5 +1,6 @@
 package text
 
+
 type SpaceElem struct{}
 
 type PackedSpace struct{}

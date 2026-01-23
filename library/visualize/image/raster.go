@@ -1,26 +1,47 @@
 package image
 
+
 type RasterImage struct {
 	Field0 RasterImageInner
 }
 
-type RasterFormat int
+type RasterFormat interface { isRasterFormat() }
+
+type RasterFormatExchange struct { V ExchangeFormat }
+type RasterFormatPixel struct { V PixelFormat }
+
+func (RasterFormatExchange) isRasterFormat() {}
+func (RasterFormatPixel) isRasterFormat() {}
 
 type ExchangeFormat int
 
+const (
+	ExchangeFormatPng ExchangeFormat = iota
+	ExchangeFormatJpg
+	ExchangeFormatGif
+	ExchangeFormatWebp
+)
+
 type PixelFormat struct {
 	Encoding PixelEncoding
-	Width    uint32
-	Height   uint32
+	Width uint32
+	Height uint32
 }
 
 type PixelEncoding int
 
+const (
+	PixelEncodingRgb8 PixelEncoding = iota
+	PixelEncodingRgba8
+	PixelEncodingLuma8
+	PixelEncodingLumaa8
+)
+
 func (r ExchangeFormat) Detect(data []uint8) *ExchangeFormat { panic("unimplemented") }
 
-func (r RasterImage) New(data Bytes, format ImplInto, icc Smart) StrResult { panic("unimplemented") }
+func (r RasterImage) New(data Bytes, format ImplInto, icc Smart) (RasterImage, error) { panic("unimplemented") }
 
-func (r RasterImage) Plain(data Bytes, format ImplInto) StrResult { panic("unimplemented") }
+func (r RasterImage) Plain(data Bytes, format ImplInto) (RasterImage, error) { panic("unimplemented") }
 
 func (r RasterImage) Data() Bytes { panic("unimplemented") }
 

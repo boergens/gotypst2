@@ -180,6 +180,13 @@ TRANSPARENT_WRAPPERS = {
     "MaybeUninit",
 }
 
+# Result type aliases: type XResult<T> = Result<T, SomeError>
+# When these appear as return types, expand to (T, error).
+RESULT_ALIASES = {
+    "StrResult", "SourceResult", "HintedStrResult",
+    "FileResult", "PackageResult", "LoadResult",
+}
+
 
 def parse_balanced(s: str, open_ch: str, close_ch: str) -> tuple:
     """Parse balanced delimiters from start of string.
@@ -374,6 +381,12 @@ def rust_type_to_go(rust_type: str, self_type: str = "") -> str:
         # Result<T, E> -> just T (error handling done at return level)
         return rust_type_to_go(type_args[0], self_type)
 
+    if base in RESULT_ALIASES:
+        # Result aliases in non-return position: extract T value
+        if len(type_args) >= 1:
+            return rust_type_to_go(type_args[0], self_type)
+        return "interface{}"
+
     # Single-letter type parameters -> interface{}
     if len(base) == 1 and base.isupper():
         return "interface{}"
@@ -445,7 +458,7 @@ def rust_return_to_go(return_type: str, self_type: str = "") -> str:
     lt_idx = base.find("<")
     if lt_idx >= 0:
         base_name = base[:lt_idx].strip()
-        if base_name == "Result":
+        if base_name == "Result" or base_name in RESULT_ALIASES:
             rest = base[lt_idx:]
             parsed = parse_balanced(rest, "<", ">")
             if parsed:
@@ -459,6 +472,13 @@ def rust_return_to_go(return_type: str, self_type: str = "") -> str:
                         return "(interface{}, error)"
                     else:
                         return "error"
+    else:
+        # Bare Result alias without generics (e.g., bare "StrResult")
+        bare_name = base.strip()
+        if "::" in bare_name:
+            bare_name = bare_name.rsplit("::", 1)[-1]
+        if bare_name in RESULT_ALIASES:
+            return "(interface{}, error)"
 
     # Tuple return type: (A, B) -> (A, B) multi-return
     if clean.startswith("("):
@@ -799,15 +819,18 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
         elif kind == "enum":
             if go_name not in file_types:
                 file_types.add(go_name)
-                type_items.append(("enum", go_name, None))
+                type_items.append(("enum", go_name, item.get("variants", [])))
 
         elif kind == "trait":
             if go_name not in file_types:
                 file_types.add(go_name)
-                type_items.append(("trait", go_name, None))
+                type_items.append(("trait", go_name, item.get("methods", [])))
 
         elif kind == "type":
             if go_name not in file_types:
+                # Skip Result alias type declarations (they only exist as return type expansion rules)
+                if name in RESULT_ALIASES:
+                    continue
                 file_types.add(go_name)
                 type_items.append(("type", go_name, None))
 
@@ -823,7 +846,7 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                 key = (recv, go_name)
                 if key not in pkg_methods:
                     pkg_methods.add(key)
-                    method_items.append((recv, go_name, non_self_params, return_type, self_type))
+                    method_items.append((recv, go_name, non_self_params, return_type, self_type, params))
             else:
                 params = item.get("params", [])
                 non_self_params = [p for p in params if not p.get("is_self")]
@@ -842,12 +865,21 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
             final_type_items.append((ttype, tname, tdata))
     type_items = final_type_items
 
-    # Track which types are interfaces (from traits) - can't have methods on interfaces
+    # Track which types are interfaces (from traits and data-carrying enums)
     interface_types = set(tname for ttype, tname, _ in type_items if ttype == "trait")
+    for ttype, tname, tdata in type_items:
+        if ttype == "enum" and tdata:
+            has_data = any(v.get("kind") != "unit" for v in tdata)
+            if has_data:
+                interface_types.add(tname)
     interface_types.update(pkg_interface_types)
 
     # Filter out methods on interface types (invalid in Go)
     method_items = [item for item in method_items if item[0] not in interface_types]
+    # Filter out methods on Result alias types (they expand to multi-return, not structs)
+    method_items = [item for item in method_items if item[0] not in RESULT_ALIASES]
+    # Normalize method_items to 6-tuples (in case older code path passed 5)
+    method_items = [item if len(item) == 6 else item + ([],) for item in method_items]
 
     # Ensure receiver types are declared somewhere.
     # Only create a stub if the type has no owner file, or this IS the owner file.
@@ -929,10 +961,91 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
                     lines.append(f"type {tname} struct{{}}")
                 lines.append("")
             elif ttype == "enum":
-                lines.append(f"type {tname} int")
+                variants = tdata if tdata else []
+                has_data = any(v.get("kind") != "unit" for v in variants)
+                has_generics = any(
+                    v.get("fields") and any(
+                        len(f.get("type", "")) == 1 and f["type"].isupper()
+                        for f in v.get("fields", [])
+                    )
+                    for v in variants
+                )
+                if not variants or has_generics:
+                    # No variant info or generic enum: fall back to int
+                    lines.append(f"type {tname} int")
+                elif not has_data:
+                    # All-unit enum: iota constants
+                    lines.append(f"type {tname} int")
+                    lines.append("")
+                    lines.append("const (")
+                    for i, v in enumerate(variants):
+                        vname = tname + snake_to_pascal(v["name"])
+                        if i == 0:
+                            lines.append(f"\t{vname} {tname} = iota")
+                        else:
+                            lines.append(f"\t{vname}")
+                    lines.append(")")
+                else:
+                    # Data-carrying enum: interface + variant structs
+                    marker = "is" + tname
+                    lines.append(f"type {tname} interface {{ {marker}() }}")
+                    lines.append("")
+                    for v in variants:
+                        vname = tname + snake_to_pascal(v["name"])
+                        vkind = v.get("kind", "unit")
+                        fields = v.get("fields", [])
+                        if vkind == "unit" or not fields:
+                            lines.append(f"type {vname} struct{{}}")
+                        elif vkind == "tuple":
+                            if len(fields) == 1:
+                                ftype = rust_type_to_go(fields[0].get("type", ""))
+                                if not ftype:
+                                    ftype = "interface{}"
+                                lines.append(f"type {vname} struct {{ V {ftype} }}")
+                            else:
+                                lines.append(f"type {vname} struct {{")
+                                for fi, f in enumerate(fields):
+                                    ftype = rust_type_to_go(f.get("type", ""))
+                                    if not ftype:
+                                        ftype = "interface{}"
+                                    lines.append(f"\tV{fi} {ftype}")
+                                lines.append("}")
+                        elif vkind == "struct":
+                            lines.append(f"type {vname} struct {{")
+                            for f in fields:
+                                fname = field_name_to_go(f.get("name", ""))
+                                if not is_valid_go_ident(fname):
+                                    fname = "Field" + fname
+                                ftype = rust_type_to_go(f.get("type", ""))
+                                if not ftype:
+                                    ftype = "interface{}"
+                                lines.append(f"\t{fname} {ftype}")
+                            lines.append("}")
+                    lines.append("")
+                    # Emit marker method implementations
+                    for v in variants:
+                        vname = tname + snake_to_pascal(v["name"])
+                        lines.append(f"func ({vname}) {marker}() {{}}")
                 lines.append("")
             elif ttype == "trait":
-                lines.append(f"type {tname} interface{{}}")
+                trait_methods = tdata if tdata else []
+                if not trait_methods:
+                    lines.append(f"type {tname} interface{{}}")
+                else:
+                    lines.append(f"type {tname} interface {{")
+                    for tm in trait_methods:
+                        tm_name = snake_to_pascal(tm.get("name", ""))
+                        if not tm_name or not is_valid_go_ident(tm_name):
+                            continue
+                        tm_params = [p for p in tm.get("params", []) if not p.get("is_self")]
+                        tm_ret = tm.get("return_type", "")
+                        param_str = make_typed_param_list(tm_params)
+                        ret_str = rust_return_to_go(tm_ret)
+                        if ret_str:
+                            lines.append(f"\t{tm_name}({param_str}) {ret_str}")
+                        else:
+                            lines.append(f"\t{tm_name}({param_str})")
+                    lines.append("}")
                 lines.append("")
             elif ttype == "type":
                 lines.append(f"type {tname} int")
@@ -968,18 +1081,20 @@ def generate_go_file(go_path: str, items: list, pkg_emitted_types: set,
     # Generate methods grouped by receiver
     methods_by_recv = defaultdict(list)
     for item in method_items:
-        recv, mname, params_list, return_type, self_type = item
-        methods_by_recv[recv].append((mname, params_list, return_type, self_type))
+        recv, mname, params_list, return_type, self_type, all_params = item
+        is_mut = any(p.get("is_self") and p.get("mutable") for p in all_params)
+        methods_by_recv[recv].append((mname, params_list, return_type, self_type, is_mut))
 
     for recv in sorted(methods_by_recv.keys()):
-        for mname, params_list, return_type, self_type in methods_by_recv[recv]:
+        for mname, params_list, return_type, self_type, is_mut in methods_by_recv[recv]:
             params = make_typed_param_list(params_list, self_type)
             go_ret = rust_return_to_go(return_type, self_type)
+            recv_str = f"*{recv}" if is_mut else recv
             if go_ret:
                 body = "panic(\"unimplemented\")"
-                lines.append(f"func (r {recv}) {mname}({params}) {go_ret} {{ {body} }}")
+                lines.append(f"func (r {recv_str}) {mname}({params}) {go_ret} {{ {body} }}")
             else:
-                lines.append(f"func (r {recv}) {mname}({params}) {{}}")
+                lines.append(f"func (r {recv_str}) {mname}({params}) {{}}")
             lines.append("")
 
     return "\n".join(lines)
@@ -1034,12 +1149,18 @@ def main():
                 if tname not in pkg_type_owners:
                     pkg_type_owners[tname] = go_path
 
-            # Track interface types (traits)
+            # Track interface types (traits and data-carrying enums)
             for item in flat_items:
                 if item["kind"] == "trait":
                     go_name = snake_to_pascal(item["name"])
                     if is_valid_go_ident(go_name):
                         pkg_interface_types.add(go_name)
+                elif item["kind"] == "enum":
+                    variants = item.get("variants", [])
+                    if variants and any(v.get("kind") != "unit" for v in variants):
+                        go_name = snake_to_pascal(item["name"])
+                        if is_valid_go_ident(go_name):
+                            pkg_interface_types.add(go_name)
 
         # Generation pass: track types, methods, and functions declared so far
         pkg_emitted_types = set()

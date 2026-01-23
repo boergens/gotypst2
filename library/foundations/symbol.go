@@ -1,5 +1,6 @@
 package foundations
 
+
 type Symbol struct {
 	Field0 SymbolInner
 }
@@ -27,15 +28,15 @@ func (r Symbol) Runtime(list []Variant) Symbol { panic("unimplemented") }
 
 func (r Symbol) Get() string { panic("unimplemented") }
 
-func (r Symbol) Func() StrResult { panic("unimplemented") }
+func (r Symbol) Func() (Func, error) { panic("unimplemented") }
 
-func (r Symbol) Modified(sink ImplDeprecationSink, modifier string) StrResult { panic("unimplemented") }
+func (r *Symbol) Modified(sink ImplDeprecationSink, modifier string) (Symbol, error) { panic("unimplemented") }
 
 func (r Symbol) Variants() ImplIterator { panic("unimplemented") }
 
 func (r Symbol) Modifiers() ImplIterator { panic("unimplemented") }
 
-func (r Symbol) Construct(span Span, variants []Spanned) SourceResult { panic("unimplemented") }
+func (r Symbol) Construct(span Span, variants []Spanned) (Symbol, error) { panic("unimplemented") }
 
 func (r Symbol) Constructor() *NativeFuncData { panic("unimplemented") }
 

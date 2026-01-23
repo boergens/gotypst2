@@ -1,5 +1,6 @@
 package introspection
 
+
 type Locatable interface{}
 
 type Unqueriable interface{}
@@ -58,24 +59,14 @@ func (r PageIntrospection) Introspect(p0 Engine, introspector Tracked) Output { 
 
 func (r PageIntrospection) Diagnose(history History) SourceDiagnostic { panic("unimplemented") }
 
-func (r PageNumberingIntrospection) Introspect(p0 Engine, introspector Tracked) Output {
-	panic("unimplemented")
-}
+func (r PageNumberingIntrospection) Introspect(p0 Engine, introspector Tracked) Output { panic("unimplemented") }
 
-func (r PageNumberingIntrospection) Diagnose(history History) SourceDiagnostic {
-	panic("unimplemented")
-}
+func (r PageNumberingIntrospection) Diagnose(history History) SourceDiagnostic { panic("unimplemented") }
 
-func (r PageSupplementIntrospection) Introspect(p0 Engine, introspector Tracked) Output {
-	panic("unimplemented")
-}
+func (r PageSupplementIntrospection) Introspect(p0 Engine, introspector Tracked) Output { panic("unimplemented") }
 
-func (r PageSupplementIntrospection) Diagnose(history History) SourceDiagnostic {
-	panic("unimplemented")
-}
+func (r PageSupplementIntrospection) Diagnose(history History) SourceDiagnostic { panic("unimplemented") }
 
-func (r PositionIntrospection) Introspect(p0 Engine, introspector Tracked) Output {
-	panic("unimplemented")
-}
+func (r PositionIntrospection) Introspect(p0 Engine, introspector Tracked) Output { panic("unimplemented") }
 
 func (r PositionIntrospection) Diagnose(history History) SourceDiagnostic { panic("unimplemented") }

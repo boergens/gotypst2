@@ -1,39 +1,58 @@
 package foundations
 
+
 type Styles struct {
 	Field0 []Style
 }
 
-type Style int
+type Style interface { isStyle() }
+
+type StyleProperty struct { V Property }
+type StyleRecipe struct { V Recipe }
+type StyleRevocation struct { V RecipeIndex }
+
+func (StyleProperty) isStyle() {}
+func (StyleRecipe) isStyle() {}
+func (StyleRevocation) isStyle() {}
 
 type Property struct {
-	Elem     Element
-	ID       uint8
-	Value    Block
-	Span     Span
+	Elem Element
+	ID uint8
+	Value Block
+	Span Span
 	Liftable bool
-	Outside  bool
+	Outside bool
 }
 
 type Recipe struct {
-	SelectorField  *Selector
+	SelectorField *Selector
 	TransformField Transformation
-	SpanField      Span
-	Outside        bool
+	SpanField Span
+	Outside bool
 }
 
 type RecipeIndex struct {
 	Field0 uint
 }
 
-type Transformation int
+type Transformation interface { isTransformation() }
+
+type TransformationContent struct { V Content }
+type TransformationFunc struct { V Func }
+type TransformationStyle struct { V Styles }
+
+func (TransformationContent) isTransformation() {}
+func (TransformationFunc) isTransformation() {}
+func (TransformationStyle) isTransformation() {}
 
 type StyleChain struct {
 	Head []Style
 	Tail interface{}
 }
 
-type Chainable interface{}
+type Chainable interface {
+	Chain(outer interface{}) StyleChain
+}
 
 type Entries struct {
 	Inner Iter
@@ -44,13 +63,19 @@ type Links struct {
 	Field0 *StyleChain
 }
 
-type Resolve interface{}
+type Resolve interface {
+	Resolve(styles StyleChain) Output
+}
 
-type Fold interface{}
+type Fold interface {
+	Fold(outer Self) Self
+}
 
 type FoldFn int
 
-type AlternativeFold interface{}
+type AlternativeFold interface {
+	FoldOr(outer Self) Self
+}
 
 type Depth struct {
 	Field0 uint
@@ -78,7 +103,7 @@ func (r LazyHashStyle) Chain(outer interface{}) StyleChain { panic("unimplemente
 
 func (r NativeRuleMap) New() NativeRuleMap { panic("unimplemented") }
 
-func (r NativeRuleMap) Register(target Target, f ShowFn) {}
+func (r *NativeRuleMap) Register(target Target, f ShowFn) {}
 
 func (r NativeRuleMap) Get(target Target, content Content) *NativeShowRule { panic("unimplemented") }
 
@@ -92,9 +117,7 @@ func (r Property) IsOf(elem Element) bool { panic("unimplemented") }
 
 func (r Property) Wrap() Style { panic("unimplemented") }
 
-func (r Recipe) New(selector *Selector, transform Transformation, span Span) Recipe {
-	panic("unimplemented")
-}
+func (r Recipe) New(selector *Selector, transform Transformation, span Span) Recipe { panic("unimplemented") }
 
 func (r Recipe) Selector() *Selector { panic("unimplemented") }
 
@@ -102,23 +125,7 @@ func (r Recipe) Transform() Transformation { panic("unimplemented") }
 
 func (r Recipe) Span() Span { panic("unimplemented") }
 
-func (r Recipe) Apply(engine Engine, context Tracked, content Content) SourceResult {
-	panic("unimplemented")
-}
-
-func (r Style) Property() *Property { panic("unimplemented") }
-
-func (r Style) Recipe() *Recipe { panic("unimplemented") }
-
-func (r Style) Span() Span { panic("unimplemented") }
-
-func (r Style) Element() *Element { panic("unimplemented") }
-
-func (r Style) Liftable() bool { panic("unimplemented") }
-
-func (r Style) Outside() bool { panic("unimplemented") }
-
-func (r Style) Wrap() Style { panic("unimplemented") }
+func (r Recipe) Apply(engine Engine, context Tracked, content Content) (Content, error) { panic("unimplemented") }
 
 func (r StyleChain) New(root interface{}) StyleChain { panic("unimplemented") }
 
@@ -142,7 +149,7 @@ func (r StyleChain) ToMap() Styles { panic("unimplemented") }
 
 func (r StyleChain) Suffix(len uint) Styles { panic("unimplemented") }
 
-func (r StyleChain) Pop() {}
+func (r *StyleChain) Pop() {}
 
 func (r StyleChain) Trunk(iter ImplIntoIterator) *StyleChain { panic("unimplemented") }
 
@@ -156,21 +163,21 @@ func (r Styles) Iter() ImplIterator { panic("unimplemented") }
 
 func (r Styles) AsSlice() []Style { panic("unimplemented") }
 
-func (r Styles) Set(field Field, value Type) {}
+func (r *Styles) Set(field Field, value Type) {}
 
-func (r Styles) Push(style ImplInto) {}
+func (r *Styles) Push(style ImplInto) {}
 
-func (r Styles) Unset() {}
+func (r *Styles) Unset() {}
 
-func (r Styles) Apply(outer Styles) {}
+func (r *Styles) Apply(outer Styles) {}
 
-func (r Styles) ApplyOne(outer Style) {}
+func (r *Styles) ApplyOne(outer Style) {}
 
-func (r Styles) Spanned(span Span) Styles { panic("unimplemented") }
+func (r *Styles) Spanned(span Span) Styles { panic("unimplemented") }
 
-func (r Styles) Outside() Styles { panic("unimplemented") }
+func (r *Styles) Outside() Styles { panic("unimplemented") }
 
-func (r Styles) Liftable() Styles { panic("unimplemented") }
+func (r *Styles) Liftable() Styles { panic("unimplemented") }
 
 func (r Styles) Has(p0 Field) bool { panic("unimplemented") }
 

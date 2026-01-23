@@ -1,28 +1,29 @@
 package text
 
+
 type TextItem struct {
-	Font   Font
-	Size   Abs
-	Fill   Paint
+	Font Font
+	Size Abs
+	Fill Paint
 	Stroke *FixedStroke
-	Lang   Lang
+	Lang Lang
 	Region *Region
-	Text   string
+	Text string
 	Glyphs []Glyph
 }
 
 type Glyph struct {
-	ID         uint16
-	XAdvance   Em
-	XOffset    Em
-	YAdvance   Em
-	YOffset    Em
+	ID uint16
+	XAdvance Em
+	XOffset Em
+	YAdvance Em
+	YOffset Em
 	RangeField Range
-	Span       interface{}
+	Span interface{}
 }
 
 type TextItemView struct {
-	Item       interface{}
+	Item interface{}
 	GlyphRange Range
 }
 
@@ -36,9 +37,7 @@ func (r TextItem) Bbox() Rect { panic("unimplemented") }
 
 func (r TextItemView) Full(text interface{}) TextItemView { panic("unimplemented") }
 
-func (r TextItemView) FromGlyphRange(text interface{}, glyphRange Range) TextItemView {
-	panic("unimplemented")
-}
+func (r TextItemView) FromGlyphRange(text interface{}, glyphRange Range) TextItemView { panic("unimplemented") }
 
 func (r TextItemView) Glyphs() []Glyph { panic("unimplemented") }
 
