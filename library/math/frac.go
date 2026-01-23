@@ -23,7 +23,7 @@ type BinomElem struct {
 }
 
 
-var FRACPADDING = 0
+var FRACPADDING = Em(0.1)
 
 func (r BinomElem) New(upper Content, lower []Content) BinomElem {
 	return BinomElem{
