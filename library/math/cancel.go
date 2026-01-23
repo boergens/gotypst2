@@ -18,14 +18,31 @@ type CancelAngleFunc struct { V Func }
 func (CancelAngleAngle) isCancelAngle() {}
 func (CancelAngleFunc) isCancelAngle() {}
 
-func (r CancelElem) New(body Content) CancelElem { panic("unimplemented") }
+func (r CancelElem) New(body Content) CancelElem {
+	return CancelElem{Body: body}
+}
 
-func (r *CancelElem) WithLength(length Rel) CancelElem { panic("unimplemented") }
+func (r *CancelElem) WithLength(length Rel) CancelElem {
+	r.Length = Settable{Value: length, IsSet: true}
+	return *r
+}
 
-func (r *CancelElem) WithInverted(inverted bool) CancelElem { panic("unimplemented") }
+func (r *CancelElem) WithInverted(inverted bool) CancelElem {
+	r.Inverted = Settable{Value: inverted, IsSet: true}
+	return *r
+}
 
-func (r *CancelElem) WithCross(cross bool) CancelElem { panic("unimplemented") }
+func (r *CancelElem) WithCross(cross bool) CancelElem {
+	r.Cross = Settable{Value: cross, IsSet: true}
+	return *r
+}
 
-func (r *CancelElem) WithAngle(angle Smart) CancelElem { panic("unimplemented") }
+func (r *CancelElem) WithAngle(angle Smart) CancelElem {
+	r.Angle = Settable{Value: angle, IsSet: true}
+	return *r
+}
 
-func (r *CancelElem) WithStroke(stroke Stroke) CancelElem { panic("unimplemented") }
+func (r *CancelElem) WithStroke(stroke Stroke) CancelElem {
+	r.Stroke = Settable{Value: stroke, IsSet: true}
+	return *r
+}
